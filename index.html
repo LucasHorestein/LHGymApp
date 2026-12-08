@@ -692,6 +692,19 @@
         .fab:active { transform: translateX(-50%) scale(0.98); }
         .fab.visible { opacity: 1; pointer-events: auto; }
 
+        /* ── FINALIZAR DÍA (al final de la lista, siempre visible) ── */
+        .finish-day-wrap { margin: 18px 0 34px; text-align: center; }
+        .finish-day-btn {
+            width: 100%; border: none; border-radius: var(--radius);
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            color: #fff; padding: 16px; font-weight: 800; font-size: 1rem; letter-spacing: 0.5px;
+            box-shadow: 0 4px 20px rgba(var(--accent-rgb),0.35); cursor: pointer;
+            transition: transform 0.1s;
+        }
+        .finish-day-btn:active { transform: scale(0.98); }
+        .finish-day-btn.saved { background: var(--surface-h); color: var(--accent); box-shadow: none; }
+        .finish-day-sub { margin-top: 8px; font-size: 0.78rem; color: var(--muted); }
+
         /* ── SETTINGS ── */
         .settings-container { text-align: center; padding: 20px; }
         .logo-upload-area {
@@ -1671,10 +1684,6 @@
                 <span class="das-icon">✕</span> Desmarcar día realizado
             </button>
 
-            <button class="day-action-btn" onclick="dayActionRestart()">
-                <span class="das-icon">↺</span> Iniciar hoy
-            </button>
-
             <!-- date picker, visible cuando se elige "marcar finalizado" -->
             <div id="day-mark-done-row">
                 <label>¿Cuándo lo hiciste?</label>
@@ -1980,6 +1989,17 @@
         const getConfig     = () => JSON.parse(localStorage.getItem('gym_config') || '{}');
         const saveConfig    = d  => localStorage.setItem('gym_config', JSON.stringify(d));
 
+        // Nombre como argumento JS dentro de onclick="fn('...')": escapa \ ' y "
+        function jsArg(s) {
+            return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;').replace(/</g,'&lt;');
+        }
+        // Texto seguro para innerHTML / atributos
+        function escHtml(s) {
+            return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+        }
+        // Botones de fallo de ejercicio simple (excluye Fallo A / Fallo B del combinado)
+        const SINGLE_FALLO_SEL = '.fallo-toggle:not(.combo-fallo-a):not(.combo-fallo-b)';
+
         function getTodayStr() {
             const d = new Date();
             return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
@@ -2030,7 +2050,7 @@
                 return;
             }
             // Migrate from v6: no structural changes; active defaults to true via item.active !== false
-            const storedV6 = localStorage.getItem('gym_routine_structure_v7');
+            const storedV6 = localStorage.getItem('gym_routine_structure_v6');
             if (storedV6) {
                 routineData = JSON.parse(storedV6);
                 saveRoutineStructure();
@@ -2283,6 +2303,7 @@
                 if (activeTimer) { clearInterval(activeTimer.interval); activeTimer = null; clearTimerState(); }
                 completedSets = {};
                 expandedFields = {};
+                _hiddenTimers.clear();
             }
             currentDayIdx = index;
             const dayData = routineData[index];
@@ -2300,10 +2321,9 @@
             document.getElementById('settings-btn').classList.add('hidden');
             document.getElementById('add-day-btn').classList.add('hidden');
 
+            // El botón flotante se reemplazó por "Finalizar día" al final de la lista
             const fab = document.getElementById('finish-btn');
-            const logs = getLogs();
-            const alreadyDone = !!logs[dayData.dia];
-            fab.style.display = alreadyDone ? 'none' : 'block';
+            fab.style.display = 'none';
             fab.classList.remove('visible');
 
             renderExerciseList(dayData, savedData);
@@ -2359,7 +2379,12 @@
                 defImg       = sd.img       || item.img || "";
                 defFalloData = sd.falloData || [];
                 defNotes     = sd.notes     || "";
-                if (sd.completed) completedSets[item.n] = sd.completed;
+                // Las series marcadas pertenecen al día donde se marcaron: si el mismo
+                // ejercicio está en otro día (ej. día duplicado) no se comparten.
+                const curDia = routineData[currentDayIdx]?.dia;
+                if (sd.completed && (sd.completedDia === undefined || sd.completedDia === curDia)) {
+                    completedSets[item.n] = sd.completed;
+                }
                 if (defCombined && (sd.comboFalloA || sd.comboFalloB)) {
                     comboFallo[item.n] = { a: !!sd.comboFalloA, b: !!sd.comboFalloB };
                 }
@@ -2385,7 +2410,7 @@
             const checkedCount = completedSets[item.n] || 0;
             const isDone    = checkedCount >= numSets && numSets > 0;
             const hasDot    = defNotes.trim().length > 0;
-            const safeName  = item.n.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+            const safeName  = jsArg(item.n);
             const safeId    = item.n.replace(/[^a-zA-Z0-9]/g,'_');
 
             // Fallo grid rows
@@ -2428,23 +2453,23 @@
             const linkExpanded  = exFields.link  || !!defLink;
             const notesSection = notesExpanded
                 ? `<div class="notes-row" id="notes-section-${safeId}">
-                    <textarea class="in-notes" rows="2" placeholder="Anotaciones...">${defNotes}</textarea>
+                    <textarea class="in-notes" rows="2" placeholder="Anotaciones...">${escHtml(defNotes)}</textarea>
                     <button class="notes-close-btn" onclick="closeNotesSection('${safeName}','${safeId}')" title="Cerrar">✕</button>
                   </div>`
                 : `<div class="notes-row" id="notes-section-${safeId}" style="display:none">
-                    <textarea class="in-notes" rows="2" placeholder="Anotaciones...">${defNotes}</textarea>
+                    <textarea class="in-notes" rows="2" placeholder="Anotaciones...">${escHtml(defNotes)}</textarea>
                     <button class="notes-close-btn" onclick="closeNotesSection('${safeName}','${safeId}')" title="Cerrar">✕</button>
                   </div>`;
             const linkSection = linkExpanded
                 ? `<div class="notes-row" id="link-section-${safeId}" style="padding:4px 16px 10px">
                     <div class="url-row">
-                      <input type="url" class="in-link" placeholder="Pegar link video..." value="${defLink}">
+                      <input type="url" class="in-link" placeholder="Pegar link video..." value="${escHtml(defLink)}">
                       ${defLink ? `<a href="${defLink}" target="_blank" class="link-btn">▶ Ver</a>` : ''}
                     </div>
                    </div>`
                 : `<div class="notes-row" id="link-section-${safeId}" style="display:none;padding:4px 16px 10px">
                     <div class="url-row">
-                      <input type="url" class="in-link" placeholder="Pegar link video..." value="${defLink}">
+                      <input type="url" class="in-link" placeholder="Pegar link video..." value="${escHtml(defLink)}">
                       ${defLink ? `<a href="${defLink}" target="_blank" class="link-btn">▶ Ver</a>` : ''}
                     </div>
                    </div>`;
@@ -2469,14 +2494,14 @@
             el.innerHTML = `
                 <div class="ex-row-1">
                     <span class="drag-handle">⠿</span>
-                    <span class="ex-name">${item.n}${hasDot ? '<span class="notes-dot"></span>' : ''}</span>
+                    <span class="ex-name">${escHtml(item.n)}${hasDot ? '<span class="notes-dot"></span>' : ''}</span>
                     <div class="ex-row-1-right">
                         <button class="ex-options-btn" title="Opciones" onclick="openExOptions('${safeName}','${safeId}',${currentDayIdx},${exIdx})">···</button>
                     </div>
                 </div>
                 <div class="ex-row-2">
                     <div class="ex-controls">
-                        <button class="ctrl-btn${defCombined ? ' active' : ''}" title="Ejercicio combinado (A+B)" onclick="toggleCombined(this)">A+B</button>
+                        <button class="ctrl-btn combo-btn${defCombined ? ' active' : ''}" title="Ejercicio combinado (A+B)" onclick="toggleCombined(this)">A+B</button>
                         <div class="card-clock-wrap"><button class="ctrl-btn" id="clock-btn-${safeId}" title="Timer de descanso" onclick="openClockPopover(this,'${safeName}')">🕐</button></div>
                     </div>
                 </div>
@@ -2659,6 +2684,15 @@
             addGrpBtn.textContent = '＋ Agregar grupo muscular';
             addGrpBtn.onclick = () => addNewGroup(currentDayIdx);
             container.appendChild(addGrpBtn);
+
+            // Finalizar día: siempre disponible al final de la lista
+            const lastTs = getLogs()[dayData.dia];
+            const finishWrap = document.createElement('div');
+            finishWrap.className = 'finish-day-wrap';
+            finishWrap.innerHTML = `
+                <button class="finish-day-btn" id="finish-day-btn" onclick="finishWorkout()">✓ Finalizar día</button>
+                ${lastTs ? `<div class="finish-day-sub">Último: ${formatLogDate(lastTs)}</div>` : ''}`;
+            container.appendChild(finishWrap);
 
             setupAutoSave();
             updateFabVisibility();
@@ -3041,7 +3075,7 @@ ${rows}
                     if (wrap) wrap.innerHTML = `
                         <div class="photo-preview-wrap">
                             <div class="photo-preview-thumb" onclick="showModal('${dataUrl}')"><img src="${dataUrl}"></div>
-                            <button class="photo-del-btn" onclick="deletePhoto(this,'${exerciseName.replace(/'/g,"\\'")}')">✕</button>
+                            <button class="photo-del-btn" onclick="deletePhoto(this,'${jsArg(exerciseName)}')">✕</button>
                         </div>`;
                 };
             };
@@ -3216,13 +3250,26 @@ ${rows}
             const item = routineData[dayIdx].ejercicios[exIdx];
             const oldName = item.n;
             openEditModal(oldName, newName => {
-                if (newName && newName !== oldName) {
+                if (!newName || newName === oldName) return;
+                const usedElsewhere = n => routineData.some(d => d.ejercicios.some(e => e !== item && e.n === n));
+                const doRename = () => {
+                    tempSaveInputs();
                     item.n = newName;
                     saveRoutineStructure();
                     const allData = getExData();
-                    if (allData[oldName]) { allData[newName] = allData[oldName]; delete allData[oldName]; saveExData(allData); }
-                    tempSaveInputs();
+                    // Si el nombre nuevo ya tiene datos se conservan (no se pisan).
+                    // Los del nombre viejo se mueven solo si nadie más lo usa.
+                    if (allData[oldName] && !allData[newName]) {
+                        allData[newName] = { ...allData[oldName] };
+                        if (!usedElsewhere(oldName)) delete allData[oldName];
+                        saveExData(allData);
+                    }
                     openWorkout(dayIdx);
+                };
+                if (getExData()[newName] || usedElsewhere(newName)) {
+                    confirmModal(`Ya existe "${newName}". Van a compartir pesos e historial. ¿Seguir?`, doRename);
+                } else {
+                    doRename();
                 }
             });
         }
@@ -3296,29 +3343,12 @@ ${rows}
             let changed = false;
             (day.ejercicios || []).forEach(ex => {
                 if (ex.titulo) return; // skip group headers
-                if (data[ex.n]) { data[ex.n].completed = 0; changed = true; }
+                const sd = data[ex.n];
+                if (sd && (sd.completedDia === undefined || sd.completedDia === day.dia)) { sd.completed = 0; changed = true; }
             });
             if (changed) localStorage.setItem('gym_data', JSON.stringify(data));
             renderDashboard();
             showToast('✕ Día desmarcado');
-        }
-
-        function dayActionRestart() {
-            const idx = _dayActionIdx;
-            closeDayActionSheet();
-            if (idx === null) return;
-            const day = routineData[idx];
-            if (!day) return;
-            // Clear completed sets for this day from gym_data
-            const data = JSON.parse(localStorage.getItem('gym_data') || '{}');
-            if (data[day.dia]) {
-                Object.values(data[day.dia]).forEach(ex => {
-                    ex.checked = 0;
-                });
-                localStorage.setItem('gym_data', JSON.stringify(data));
-            }
-            openWorkoutDay(idx);
-            showToast('↺ Día reiniciado');
         }
 
         function closeDayActionSheet() {
@@ -3435,7 +3465,7 @@ ${rows}
                     <span class="eoi-desc">Foto de referencia o progreso</span>
                 </span>
                 <label style="position:absolute;inset:0;cursor:pointer;opacity:0;overflow:hidden">
-                    <input type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0" onchange="handleImageUpload(this,'${name.replace(/'/g,"\\'")}');closeExOptions()">
+                    <input type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0" onchange="handleImageUpload(this,'${jsArg(name)}');closeExOptions()">
                 </label>`;
             photoBtn.style.position = 'relative';
             document.getElementById('ex-options-modal').classList.add('open');
@@ -3593,14 +3623,17 @@ ${rows}
                 // Snapshot logs before any change
                 const oldLogs = getLogs();
 
+                const deletedDia = day.dia;
                 routineData.splice(idx, 1);
 
                 // Build a map: oldDia → newDia for surviving days
                 // then renumber everything from 1
                 const newLogs = {};
+                const diaMap = {};
                 routineData.forEach((d, i) => {
                     const oldDia = d.dia;
                     const newDia = i + 1;
+                    diaMap[oldDia] = newDia;
                     // remap log if this day had one
                     if (oldLogs[oldDia] !== undefined) {
                         newLogs[newDia] = oldLogs[oldDia];
@@ -3609,6 +3642,15 @@ ${rows}
                     d.nombre = d.nombre.replace(/^Día \d+/, `Día ${newDia}`);
                 });
                 localStorage.setItem('gym_logs', JSON.stringify(newLogs));
+
+                // Las series marcadas siguen a su día renumerado
+                const exData = getExData();
+                Object.values(exData).forEach(sd => {
+                    if (!sd || sd.completedDia === undefined) return;
+                    if (sd.completedDia === deletedDia) { sd.completed = 0; delete sd.completedDia; }
+                    else if (diaMap[sd.completedDia] !== undefined) sd.completedDia = diaMap[sd.completedDia];
+                });
+                saveExData(exData);
 
                 saveRoutineStructure();
                 renderDashboard();
@@ -3648,7 +3690,7 @@ ${rows}
 
         function rebuildFalloGrid(card) {
             const name      = card.dataset.name;
-            const safeName  = name.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+            const safeName  = jsArg(name);
             const sets      = parseInt(card.querySelector('.in-sets').value) || 4;
             const falloGrid = card.querySelector('.fallo-grid');
             const prev      = Array.from(falloGrid.querySelectorAll('.fallo-input')).map(i => i.value);
@@ -3694,9 +3736,9 @@ ${rows}
             }
 
             if (t.classList.contains('in-sets')) {
-                const falloBtn = card.querySelector('.fallo-toggle');
+                const falloBtn = card.querySelector(SINGLE_FALLO_SEL);
                 if (falloBtn && falloBtn.classList.contains('active')) rebuildFalloGrid(card);
-                const combBtn = card.querySelector('.ctrl-btn[title="Combinado"]');
+                const combBtn = card.querySelector('.combo-btn');
                 if (combBtn && combBtn.classList.contains('active')) rebuildComboGrid(card);
                 rebuildSeriesChecks(card);
             }
@@ -3716,13 +3758,14 @@ ${rows}
             if (currentDayIdx === null) return;
             const allData = getExData();
             const today   = getTodayStr();
+            const curDia  = routineData[currentDayIdx]?.dia;
             document.querySelectorAll('.exercise-card').forEach(card => {
                 const name      = card.dataset.name;
                 const sets      = (card.querySelector('.in-sets')?.value || '').trim();
-                const falloBtn  = card.querySelector('.fallo-toggle');
-                const combBtn   = card.querySelector('.ctrl-btn[title="Combinado"]');
-                const isFallo   = falloBtn && falloBtn.classList.contains('active');
-                const isCombined = combBtn && combBtn.classList.contains('active');
+                const falloBtn  = card.querySelector(SINGLE_FALLO_SEL);
+                const combBtn   = card.querySelector('.combo-btn');
+                const isCombined = !!(combBtn && combBtn.classList.contains('active'));
+                const isFallo   = !isCombined && !!(falloBtn && falloBtn.classList.contains('active'));
                 const repsNumEl  = card.querySelector('.in-reps-num');
                 const reps2NumEl = card.querySelector('.in-reps2-num');
                 const reps       = isFallo ? 'Fallo' : (repsNumEl ? repsNumEl.value.trim() : '');
@@ -3744,12 +3787,18 @@ ${rows}
                 const link    = linkEl ? linkEl.value.trim() : '';
                 const notesEl = card.querySelector('.in-notes');
                 const notes   = notesEl ? notesEl.value.trim() : '';
-                const img       = (allData[name] || {}).img || '';
-                const completed = completedSets[name] || 0;
+                const prev      = allData[name] || {};
+                const img       = prev.img || '';
+                let completed = completedSets[name] || 0, completedDia = curDia;
+                // No pisar las series marcadas de otro día con un 0 de este día
+                if (!completed && prev.completed && prev.completedDia !== undefined && prev.completedDia !== curDia) {
+                    completed = prev.completed; completedDia = prev.completedDia;
+                }
                 if (sets || reps || weight || weight2 || link || img || notes || completed || falloData.some(v=>v) || comboData.some(r=>r[0]||r[1])) {
-                    allData[name] = { sets, reps, reps2: reps2Save, weight, weight2, combined: isCombined,
+                    // Se conservan los campos que no son del formulario (timerTime, etc.)
+                    allData[name] = { ...prev, sets, reps, reps2: reps2Save, weight, weight2, combined: isCombined,
                         comboFalloA: comboFallo[name]?.a || false, comboFalloB: comboFallo[name]?.b || false,
-                        falloData, comboData, link, img, notes, completed, fecha: today };
+                        falloData, comboData, link, img, notes, completed, completedDia, fecha: today };
                 }
                 const histEl = card.querySelector('.mini-history');
                 if (histEl) {
@@ -3774,8 +3823,9 @@ ${rows}
             logs[routineData[currentDayIdx].dia] = timestamp;
             localStorage.setItem('gym_logs', JSON.stringify(logs));
             saveCurrentWorkoutState();
-            const btn = document.getElementById('finish-btn');
-            btn.innerText = "¡Guardado!";
+            const btn = document.getElementById('finish-day-btn');
+            if (btn) { btn.textContent = '✓ ¡Día guardado!'; btn.classList.add('saved'); btn.disabled = true; }
+            showToast('✓ Día finalizado');
             setTimeout(() => { goHome(); }, 900);
         }
 
@@ -3807,8 +3857,15 @@ ${rows}
         window.addEventListener('popstate', (e) => {
             // If already on dashboard, push a new state to block back navigation
             if (document.getElementById('dashboard-view').classList.contains('active')) {
+                // En el inicio el "atrás" solo cierra lo que esté abierto, nunca sale de la app
+                if (document.getElementById('day-modal').classList.contains('open')) closeDayModal();
+                if (document.getElementById('day-action-sheet').classList.contains('open')) closeDayActionSheet();
+                if (document.getElementById('confirm-modal').classList.contains('open')) closeConfirmModal();
                 history.pushState({ page: 'dashboard' }, '');
                 return;
+            }
+            if (document.getElementById('timer-modal')) {
+                closeTimerModal(); return;
             }
             if (document.getElementById('ex-options-modal').classList.contains('open')) {
                 closeExOptions(); return;
@@ -3855,39 +3912,115 @@ ${rows}
         // ── TIMER PERSISTENCE (survives phone lock + browser unload) ──
         function saveTimerState() {
             if (!activeTimer || !activeTimer.running) return;
-            localStorage.setItem('gym_timer', JSON.stringify({
-                name:         activeTimer.name,
-                mode:         activeTimer.mode,
-                configured:   activeTimer.configured,
-                startTime:    activeTimer.startTime,
-                startSeconds: activeTimer.startSeconds
-            }));
+            try {
+                localStorage.setItem('gym_timer', JSON.stringify({
+                    name:         activeTimer.name,
+                    mode:         activeTimer.mode,
+                    configured:   activeTimer.configured,
+                    startTime:    activeTimer.startTime,
+                    startSeconds: activeTimer.startSeconds,
+                    dayIdx:       currentDayIdx
+                }));
+            } catch(e) {}
         }
         function clearTimerState() { localStorage.removeItem('gym_timer'); }
+
+        function readTimerState() {
+            try { return JSON.parse(localStorage.getItem('gym_timer') || 'null'); }
+            catch(e) { clearTimerState(); return null; }
+        }
+
+        // Detiene el timer activo (sea cual sea) y deja su display en reposo.
+        function stopActiveTimer() {
+            if (!activeTimer) return;
+            const t = activeTimer;
+            clearInterval(t.interval);
+            t.interval = null; t.running = false;
+            activeTimer = null;
+            clearTimerState();
+            const safeId = t.name.replace(/[^a-zA-Z0-9]/g,'_');
+            const disp = document.getElementById('tdisp-' + safeId);
+            if (disp) disp.textContent = fmtTimer(t.mode === 'timer' ? (t.configured || 0) : 0);
+            const pb = document.getElementById('tpause-' + safeId);
+            if (pb) pb.textContent = '▶';
+        }
+
+        // Muestra la fila del timer de un ejercicio (no aplica a los descansos entre ejercicios)
+        function showExerciseTimerRow(name, configured) {
+            if (name.startsWith('__rest')) return;
+            const safeId = name.replace(/[^a-zA-Z0-9]/g,'_');
+            const row = document.getElementById('timer-row-' + safeId);
+            if (!row) return;
+            buildTimerModeRow(name, safeId, configured);
+            row.style.display = 'flex';
+        }
+
+        // Un tick del timer activo. Se calcula con Date.now() para que siga bien
+        // con el teléfono bloqueado. Si venció hace más de 5 min (sesión
+        // abandonada) termina sin sonar.
+        function timerTick(t) {
+            if (activeTimer !== t || !t.running) { clearInterval(t.interval); return; }
+            const safeId  = t.name.replace(/[^a-zA-Z0-9]/g,'_');
+            const disp    = document.getElementById('tdisp-' + safeId);
+            const elapsed = (Date.now() - t.startTime) / 1000;
+            if (t.mode !== 'timer') {
+                t.seconds = t.startSeconds + elapsed;
+                if (disp) disp.textContent = fmtTimer(t.seconds);
+                return;
+            }
+            const remaining = t.startSeconds - elapsed;
+            if (remaining > 0) {
+                t.seconds = remaining;
+                if (disp) disp.textContent = fmtTimer(remaining);
+                return;
+            }
+            clearInterval(t.interval);
+            t.interval = null; t.running = false;
+            t.seconds = t.configured;
+            clearTimerState();
+            if (-remaining < 300) {
+                playTimerAlert();
+                // Solo el descanso entre ejercicios avanza a la próxima card;
+                // el timer propio de un ejercicio no debe hacerlo.
+                if (t.name.startsWith('__rest')) scrollToNextAfterTimer(t.name);
+            }
+            if (disp) disp.textContent = fmtTimer(t.configured);
+            const pb = document.getElementById('tpause-' + safeId);
+            if (pb) pb.textContent = '▶';
+        }
+
+        function startTimerInterval() {
+            const t = activeTimer;
+            if (!t) return;
+            clearInterval(t.interval);
+            t.interval = setInterval(() => timerTick(t), 250);
+        }
+
+        // Recupera un timer que estaba corriendo (teléfono bloqueado mucho
+        // tiempo o app cerrada por el sistema) y lo sigue corriendo.
         function restoreTimerState() {
-            const raw = localStorage.getItem('gym_timer');
-            if (!raw) return;
-            try {
-                const t = JSON.parse(raw);
-                const elapsed = (Date.now() - t.startTime) / 1000;
-                const seconds = t.mode === 'timer'
-                    ? Math.max(0, t.startSeconds - elapsed)
-                    : t.startSeconds + elapsed;
-                activeTimer = {
-                    name: t.name, mode: t.mode, configured: t.configured,
-                    seconds, startTime: t.startTime, startSeconds: t.startSeconds,
-                    running: false, interval: null, everStarted: true
-                };
-                const safeId = t.name.replace(/[^a-zA-Z0-9]/g,'_');
-                const timerRow = document.getElementById('timer-row-' + safeId);
-                if (timerRow) {
-                    timerRow.style.display = 'flex';
-                    const disp = document.getElementById('tdisp-' + safeId);
-                    if (disp) disp.textContent = fmtTimer(seconds);
-                    const pb = document.getElementById('tpause-' + safeId);
-                    if (pb) pb.textContent = '▶';
-                }
-            } catch(e) { clearTimerState(); }
+            const t = readTimerState();
+            if (!t || !t.name || !t.startTime) return false;
+            const elapsed = (Date.now() - t.startTime) / 1000;
+            if (t.mode === 'timer' && t.startSeconds - elapsed <= 0) {
+                clearTimerState();
+                // Venció mientras la app estaba cerrada: avisar solo si fue hace poco
+                if (elapsed - t.startSeconds < 300) playTimerAlert();
+                return false;
+            }
+            activeTimer = {
+                name: t.name, mode: t.mode || 'timer', configured: t.configured,
+                seconds: t.startSeconds - elapsed, startTime: t.startTime, startSeconds: t.startSeconds,
+                running: true, interval: null, everStarted: true
+            };
+            showExerciseTimerRow(t.name, t.configured);
+            const safeId = t.name.replace(/[^a-zA-Z0-9]/g,'_');
+            const disp = document.getElementById('tdisp-' + safeId);
+            if (disp) disp.textContent = fmtTimer(activeTimer.seconds);
+            const pb = document.getElementById('tpause-' + safeId);
+            if (pb) pb.textContent = '⏸';
+            startTimerInterval();
+            return true;
         }
 
         function applyTimerSound(enabled, save = true) {
@@ -3916,6 +4049,16 @@ ${rows}
         }
 
         let _audioCtx = null;
+        // El navegador solo deja sonar audio creado tras un toque del usuario:
+        // se crea/reanuda el contexto en cada toque para que la alarma suene.
+        function unlockAudio() {
+            try {
+                if (!_audioCtx) _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (_audioCtx.state === 'suspended') _audioCtx.resume();
+            } catch(e) {}
+        }
+        document.addEventListener('pointerdown', unlockAudio, { passive: true });
+
         function playTimerAlert() {
             if (!timerSoundEnabled) return;
             try {
@@ -3976,8 +4119,8 @@ ${rows}
             if (!activeTimer || activeTimer.name !== name) {
                 const allData = getExData();
                 const seconds = allData['__rest__']?.timerTime || 180;
-                if (activeTimer) { clearInterval(activeTimer.interval); activeTimer = null; }
-                activeTimer = { name, mode: 'timer', configured: seconds, seconds, running: false, interval: null, everStarted: false };
+                stopActiveTimer();
+                activeTimer ={ name, mode: 'timer', configured: seconds, seconds, running: false, interval: null, everStarted: false };
             }
             toggleCardTimerPause(btn, name);
         }
@@ -4015,7 +4158,7 @@ ${rows}
             const configKey = name.startsWith('__rest') ? '__rest__' : name;
             const defaultSecs = name.startsWith('__rest') ? 180 : 60;
             const configured = allData[configKey]?.timerTime || defaultSecs;
-            const safeName = name.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+            const safeName = jsArg(name);
             const presets = [{l:'30s',s:30},{l:'45s',s:45},{l:'1m',s:60},{l:'1:30',s:90},{l:'2m',s:120},{l:'3m',s:180}];
             const presetsHtml = presets.map(function(p) {
                 const sel = configured === p.s ? ' sel' : '';
@@ -4090,9 +4233,9 @@ ${rows}
             timerRow.innerHTML = `
                 <div class="timer-main-row">
                     <span class="timer-display" id="tdisp-${safeId}">${fmtTimer(configured)}</span>
-                    <button class="timer-action-btn" id="tpause-${safeId}" onclick="toggleCardTimerPause(this,'${name}')">▶</button>
-                    <button class="timer-action-btn" onclick="resetCardTimer('${name}')">↻</button>
-                    <button class="timer-action-btn timer-close-btn" onclick="hideCardTimer('${name}')">✕</button>
+                    <button class="timer-action-btn" id="tpause-${safeId}" onclick="toggleCardTimerPause(this,'${jsArg(name)}')">▶</button>
+                    <button class="timer-action-btn" onclick="resetCardTimer('${jsArg(name)}')">↻</button>
+                    <button class="timer-action-btn timer-close-btn" onclick="hideCardTimer('${jsArg(name)}')">✕</button>
                 </div>`;
         }
 
@@ -4102,8 +4245,8 @@ ${rows}
             timerRow.classList.remove('timer-mode');
             timerRow.innerHTML = `
                 <span class="timer-display" id="tdisp-${safeId}">00:00</span>
-                <button class="timer-action-btn" id="tpause-${safeId}" onclick="toggleCardTimerPause(this,'${name}')">▶</button>
-                <button class="timer-action-btn" onclick="resetCardTimer('${name}')">↻</button>`;
+                <button class="timer-action-btn" id="tpause-${safeId}" onclick="toggleCardTimerPause(this,'${jsArg(name)}')">▶</button>
+                <button class="timer-action-btn" onclick="resetCardTimer('${jsArg(name)}')">↻</button>`;
         }
 
         function setTimerPreset(name, seconds) {
@@ -4114,8 +4257,10 @@ ${rows}
                 activeTimer.configured = seconds; activeTimer.seconds = seconds;
                 activeTimer.everStarted = false;
             } else {
+                stopActiveTimer(); // nunca dejar otro timer corriendo por detrás
                 activeTimer = { name, mode: 'timer', configured: seconds, seconds, running: false, interval: null, everStarted: false };
             }
+            _hiddenTimers.delete(name);
             const allData = getExData();
             const configKey = name.startsWith('__rest') ? '__rest__' : name;
             if (!allData[configKey]) allData[configKey] = {};
@@ -4152,39 +4297,32 @@ ${rows}
             } else {
                 activeTimer.running = true; activeTimer.everStarted = true;
                 btn.textContent = '⏸';
-                const safeId = name.replace(/[^a-zA-Z0-9]/g,'_');
                 // Anchor real-clock start
                 activeTimer.startTime    = Date.now();
                 activeTimer.startSeconds = activeTimer.seconds;
                 saveTimerState();
-                activeTimer.interval = setInterval(() => {
-                    if (!activeTimer || !activeTimer.running) return;
-                    const elapsed = (Date.now() - activeTimer.startTime) / 1000;
-                    const disp = document.getElementById('tdisp-' + safeId);
-                    if (activeTimer.mode === 'timer') {
-                        const remaining = activeTimer.startSeconds - elapsed;
-                        if (remaining <= 0) {
-                            clearInterval(activeTimer.interval);
-                            activeTimer.interval = null; activeTimer.running = false;
-                            activeTimer.seconds = activeTimer.configured;
-                            clearTimerState();
-                            playTimerAlert();
-                            // Solo el descanso entre ejercicios avanza a la próxima card;
-                            // el timer propio de un ejercicio (ej. plancha) no debe hacerlo.
-                            if (name.startsWith('__rest')) scrollToNextAfterTimer(name);
-                            if (disp) disp.textContent = fmtTimer(activeTimer.configured);
-                            const pb = document.getElementById('tpause-' + safeId);
-                            if (pb) pb.textContent = '▶';
-                        } else {
-                            activeTimer.seconds = remaining;
-                            if (disp) disp.textContent = fmtTimer(remaining);
-                        }
-                    } else {
-                        activeTimer.seconds = activeTimer.startSeconds + elapsed;
-                        if (disp) disp.textContent = fmtTimer(activeTimer.seconds);
-                    }
-                }, 250); // 250ms tick — display stays sharp, accuracy from real clock
+                startTimerInterval();
             }
+        }
+
+        // Al marcar una serie: arranca (o reinicia) el timer propio del ejercicio
+        // si tiene un tiempo configurado y no fue ocultado con la X.
+        const _hiddenTimers = new Set();
+        function autoStartExerciseTimer(name) {
+            if (_hiddenTimers.has(name)) return;
+            if (!activeTimer || activeTimer.name !== name) {
+                const cfg = getExData()[name]?.timerTime;
+                if (!cfg) return;
+                stopActiveTimer();
+                activeTimer = { name, mode: 'timer', configured: cfg, seconds: cfg, running: false, interval: null, everStarted: false };
+                showExerciseTimerRow(name, cfg);
+            } else {
+                clearInterval(activeTimer.interval);
+                activeTimer.interval = null; activeTimer.running = false;
+            }
+            activeTimer.seconds = activeTimer.configured;
+            const pb = document.getElementById('tpause-' + name.replace(/[^a-zA-Z0-9]/g,'_'));
+            if (pb) toggleCardTimerPause(pb, name);
         }
 
         function resetCardTimer(name) {
@@ -4204,11 +4342,8 @@ ${rows}
 
         function hideCardTimer(name) {
             const safeId = name.replace(/[^a-zA-Z0-9]/g,'_');
-            if (activeTimer && activeTimer.name === name) {
-                clearInterval(activeTimer.interval);
-                activeTimer = null;
-                clearTimerState();
-            }
+            if (activeTimer && activeTimer.name === name) stopActiveTimer();
+            _hiddenTimers.add(name);
             const timerRow = document.getElementById('timer-row-' + safeId);
             if (timerRow) {
                 timerRow.classList.remove('timer-mode');
@@ -4233,13 +4368,7 @@ ${rows}
             // ex-done-check removed
             if (isDone) {
                 saveCurrentWorkoutState();
-                if (activeTimer && activeTimer.name === name) {
-                    clearInterval(activeTimer.interval);
-                    activeTimer = null;
-                    clearTimerState();
-                    const pb = document.getElementById('tpause-' + name.replace(/[^a-zA-Z0-9]/g,'_'));
-                    if (pb) pb.textContent = '▶';
-                }
+                if (activeTimer && activeTimer.name === name) stopActiveTimer();
                 const allCards = Array.from(document.querySelectorAll('.exercise-card'));
                 const ci = allCards.indexOf(card);
                 for (let i = ci + 1; i < allCards.length; i++) {
@@ -4253,13 +4382,8 @@ ${rows}
                         break;
                     }
                 }
-            } else if (wasChecking && activeTimer && activeTimer.name === name && !activeTimer.running) {
-                const safeId = name.replace(/[^a-zA-Z0-9]/g,'_');
-                activeTimer.seconds = activeTimer.mode === 'timer' ? activeTimer.configured : 0;
-                const disp = document.getElementById('tdisp-' + safeId);
-                if (disp) disp.textContent = fmtTimer(activeTimer.seconds);
-                const pb = document.getElementById('tpause-' + safeId);
-                if (pb) toggleCardTimerPause(pb, name);
+            } else if (wasChecking) {
+                autoStartExerciseTimer(name);
             }
             updateFabVisibility();
         }
@@ -4288,8 +4412,7 @@ ${rows}
                 const s = parseInt(card.querySelector('.in-sets')?.value) || 0;
                 if (s > 0 && (completedSets[n] || 0) >= s) done++;
             });
-            const fab = document.getElementById('finish-btn');
-            if (fab) fab.classList.toggle('visible', done >= 5);
+            // (el botón flotante ya no se usa: "Finalizar día" está siempre al final)
         }
 
         // --- F3: FALLO TOGGLE ---
@@ -4331,13 +4454,7 @@ ${rows}
             // ex-done-check removed
             if (isDone) {
                 saveCurrentWorkoutState();
-                if (activeTimer && activeTimer.name === name) {
-                    clearInterval(activeTimer.interval);
-                    activeTimer = null;
-                    clearTimerState();
-                    const pb = document.getElementById('tpause-' + name.replace(/[^a-zA-Z0-9]/g,'_'));
-                    if (pb) pb.textContent = '▶';
-                }
+                if (activeTimer && activeTimer.name === name) stopActiveTimer();
                 const allCards = Array.from(document.querySelectorAll('.exercise-card'));
                 const ci = allCards.indexOf(card);
                 for (let i = ci + 1; i < allCards.length; i++) {
@@ -4351,13 +4468,8 @@ ${rows}
                         break;
                     }
                 }
-            } else if (wasChecking && activeTimer && activeTimer.name === name && !activeTimer.running) {
-                const safeId = name.replace(/[^a-zA-Z0-9]/g,'_');
-                activeTimer.seconds = activeTimer.mode === 'timer' ? activeTimer.configured : 0;
-                const disp = document.getElementById('tdisp-' + safeId);
-                if (disp) disp.textContent = fmtTimer(activeTimer.seconds);
-                const pb = document.getElementById('tpause-' + safeId);
-                if (pb) toggleCardTimerPause(pb, name);
+            } else if (wasChecking) {
+                autoStartExerciseTimer(name);
             }
             updateFabVisibility();
         }
@@ -4371,7 +4483,7 @@ ${rows}
             const comboGrid = card.querySelector('.combo-grid');
             const name    = card.dataset.name;
             const safeId  = name.replace(/[^a-zA-Z0-9]/g,'_');
-            const safeName = name.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+            const safeName = jsArg(name);
 
             if (isCombined) {
                 // Deactivate regular fallo when entering combined mode
@@ -4381,6 +4493,7 @@ ${rows}
                 const falloA = comboFallo[name].a;
                 const falloB = comboFallo[name].b;
                 const setsVal = card.querySelector('.in-sets')?.value || '4';
+                const curReps = card.querySelector('.in-reps-num')?.value || '';
                 const curW    = card.querySelector('.in-weight')?.value || '';
                 const prevW   = card.querySelector('.in-weight')?.dataset.prev || '';
                 statsWrap.innerHTML = `
@@ -4400,7 +4513,7 @@ ${rows}
                             <div class="reps-stepper-wrap">
                                 <div class="stepper-box"${falloA?' style="display:none"':''}>
                                     <button class="stepper-btn" onclick="stepReps(this,-1)">−</button>
-                                    <input type="number" inputmode="numeric" min="1" max="99" class="in-reps-num" value="" ${falloA?'disabled':''}>
+                                    <input type="number" inputmode="numeric" min="1" max="99" class="in-reps-num" value="${falloA?'':curReps}" ${falloA?'disabled':''}>
                                     <button class="stepper-btn" onclick="stepReps(this,1)">＋</button>
                                 </div>
                                 <button class="fallo-toggle combo-fallo-a${falloA?' active expanded':''}" onclick="toggleComboFallo(this,'a','${safeName}')">Fallo</button>
@@ -4450,6 +4563,8 @@ ${rows}
                 }
             } else {
                 const setsVal = card.querySelector('.in-sets')?.value || '4';
+                const repsAEl = card.querySelector('.in-reps-num');
+                const curRepsA = repsAEl && !repsAEl.disabled ? repsAEl.value : '';
                 const curW1   = card.querySelector('.in-w1')?.value || '';
                 const prevW1  = card.querySelector('.in-w1')?.dataset.prev || '';
                 statsWrap.innerHTML = `
@@ -4467,7 +4582,7 @@ ${rows}
                             <div class="reps-stepper-wrap">
                                 <div class="stepper-box">
                                     <button class="stepper-btn" onclick="stepReps(this,-1)">−</button>
-                                    <input type="number" inputmode="numeric" min="1" max="99" class="in-reps-num" value="">
+                                    <input type="number" inputmode="numeric" min="1" max="99" class="in-reps-num" value="${curRepsA}">
                                     <button class="stepper-btn" onclick="stepReps(this,1)">＋</button>
                                 </div>
                                 <button class="fallo-toggle" onclick="toggleFallo(this)">Fallo</button>
@@ -4494,7 +4609,7 @@ ${rows}
 
         function rebuildComboGrid(card) {
             const name     = card.dataset.name;
-            const safeName = name.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+            const safeName = jsArg(name);
             const sets     = parseInt(card.querySelector('.in-sets').value) || 4;
             const grid     = card.querySelector('.combo-grid');
             if (!grid) return;
@@ -4643,7 +4758,7 @@ ${rows}
             if (wrap) wrap.innerHTML = `
                 <div class="photo-preview-wrap">
                     <div class="photo-preview-thumb" onclick="showModal('${thumbUrl}')"><img src="${thumbUrl}"></div>
-                    <button class="photo-del-btn" onclick="deletePhoto(this,'${name.replace(/'/g,"\\'")}')">✕</button>
+                    <button class="photo-del-btn" onclick="deletePhoto(this,'${jsArg(name)}')">✕</button>
                 </div>`;
             const urlRow = input.closest('.url-row');
             if (urlRow) {
@@ -4658,10 +4773,10 @@ ${rows}
             const card  = btn.closest('.exercise-card');
             const input = card.querySelector('.in-sets');
             input.value = Math.max(1, (parseInt(input.value) || 1) + delta);
-            const falloBtn = card.querySelector('.fallo-toggle');
+            const falloBtn = card.querySelector(SINGLE_FALLO_SEL);
             const isFallo  = falloBtn && falloBtn.classList.contains('active');
             if (isFallo) rebuildFalloGrid(card);
-            const combBtn = card.querySelector('.ctrl-btn[title="Combinado"]');
+            const combBtn = card.querySelector('.combo-btn');
             if (combBtn && combBtn.classList.contains('active')) rebuildComboGrid(card);
             rebuildSeriesChecks(card);
             scheduleAutoSave();
@@ -5014,7 +5129,13 @@ ${rows}
             routineData = order.map(i => routineData[i]);
             const newLogs = {};
             order.forEach((oldIdx, i) => { if (stamps[oldIdx]) newLogs[i + 1] = stamps[oldIdx]; });
-            routineData.forEach((d, i) => { d.dia = i + 1; });
+            const diaMap = {};
+            routineData.forEach((d, i) => { diaMap[d.dia] = i + 1; d.dia = i + 1; });
+            const exData = getExData();
+            Object.values(exData).forEach(sd => {
+                if (sd && sd.completedDia !== undefined && diaMap[sd.completedDia] !== undefined) sd.completedDia = diaMap[sd.completedDia];
+            });
+            saveExData(exData);
             localStorage.setItem('gym_logs', JSON.stringify(newLogs));
             saveRoutineStructure();
             renderDashboard();
@@ -5167,7 +5288,10 @@ ${rows}
             const iconType = config.appIcon ? "image/jpeg" : "image/png";
             const accent   = config.accentColor || '#0d0a07';
             const manifest = {
-                "name": "Gym", "short_name": "Gym", "start_url": ".",
+                // URLs absolutas: el manifest es un blob, "." no resolvería a la app
+                "name": "Gym", "short_name": "Gym",
+                "start_url": new URL('./', location.href).href,
+                "scope": new URL('./', location.href).href,
                 "display": "standalone", "background_color": "#0d0a07",
                 "theme_color": accent, "orientation": "portrait",
                 "icons": [
@@ -5185,7 +5309,8 @@ ${rows}
 
 
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('/sw.js');
+            // Ruta relativa: en GitHub Pages la app vive en /LHGymApp/, no en la raíz
+            navigator.serviceWorker.register('sw.js').catch(() => {});
         }
 
         function hideSplash() {
@@ -5214,6 +5339,17 @@ ${rows}
             updateManifest();
             requestAnimationFrame(() => {
                 renderDashboard();
+                // Si el sistema cerró la app con un timer corriendo, volver a ese día
+                const pending = readTimerState();
+                if (pending) {
+                    const left = (pending.startSeconds || 0) - (Date.now() - pending.startTime) / 1000;
+                    if (pending.mode === 'timer' && left > 0 && Number.isInteger(pending.dayIdx) && routineData[pending.dayIdx]) {
+                        openWorkout(pending.dayIdx);
+                        restoreTimerState();
+                    } else {
+                        clearTimerState();
+                    }
+                }
                 // Hide splash after zoom animation completes (0.9s)
                 setTimeout(hideSplash, 950);
             });
@@ -5225,40 +5361,13 @@ ${rows}
         document.addEventListener('visibilitychange', () => {
             // App backgrounded (lock, app switch, PWA about to be killed): persist everything
             if (document.hidden) { flushWorkoutSave(); return; }
-            // If timer lost from memory (long lock), restore from localStorage
-            let justRestored = false;
-            if (!activeTimer) { restoreTimerState(); justRestored = !!activeTimer; }
-            if (!activeTimer) return;
-            // Paused or already-finished timers are frozen: nothing to sync, never alert
-            if (!activeTimer.running && !justRestored) return;
-            const elapsed = (Date.now() - activeTimer.startTime) / 1000;
-            const safeId  = activeTimer.name.replace(/[^a-zA-Z0-9]/g,'_');
-            const disp    = document.getElementById('tdisp-' + safeId);
-            if (activeTimer.mode === 'timer') {
-                const remaining = Math.max(0, activeTimer.startSeconds - elapsed);
-                if (disp) disp.textContent = fmtTimer(remaining);
-                if (remaining <= 0) {
-                    if (activeTimer.running) {
-                        clearInterval(activeTimer.interval);
-                        activeTimer.interval = null; activeTimer.running = false;
-                    }
-                    activeTimer.seconds = activeTimer.configured;
-                    clearTimerState();
-                    // Alert only if it expired recently — a timer overdue for
-                    // several minutes (abandoned session) restores silently
-                    if (elapsed - activeTimer.startSeconds < 300) {
-                        playTimerAlert();
-                        if (activeTimer.name.startsWith('__rest')) scrollToNextAfterTimer(activeTimer.name);
-                    }
-                    if (disp) disp.textContent = fmtTimer(activeTimer.configured);
-                    const pb = document.getElementById('tpause-' + safeId);
-                    if (pb) pb.textContent = '▶';
-                }
-            } else {
-                const total = activeTimer.startSeconds + elapsed;
-                activeTimer.seconds = total;
-                if (disp) disp.textContent = fmtTimer(total);
+            // Timer perdido de memoria (bloqueo largo): recuperarlo de localStorage
+            if (!activeTimer) {
+                if (currentDayIdx !== null) restoreTimerState();
+                return;
             }
+            // Timer corriendo: actualizar ya (sin esperar el próximo tick)
+            if (activeTimer.running) timerTick(activeTimer);
         });
 
         // iOS Safari / PWA kill: pagehide is the last reliable event
