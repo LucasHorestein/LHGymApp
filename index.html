@@ -699,6 +699,81 @@
         .storage-bar-fill.warn { background: var(--danger); }
         .storage-text { margin-top: 6px; font-size: 0.76rem; color: var(--muted); line-height: 1.4; }
 
+        /* ── PROGRESO EN LA CARD ── */
+        .mini-history.has-prog { color: var(--muted); font-size: 0.74rem; line-height: 1.5; }
+        .mini-history[onclick] { cursor: pointer; }
+        .pr-chip {
+            display: inline-block; padding: 1px 8px; border-radius: 99px; margin-left: 2px;
+            background: rgba(var(--accent-rgb),0.14); color: var(--text) !important;
+            font-weight: 700; font-size: 0.7rem; white-space: nowrap;
+        }
+        .prog-link { filter: grayscale(0.2); }
+
+        /* ── HISTORIAL ── */
+        .hist-wrap { padding: 16px 14px 40px; }
+        .hist-title { color: var(--accent); text-align: center; margin-bottom: 14px; }
+        .hist-tabs { display: flex; gap: 6px; background: var(--surface); border: 1px solid var(--border);
+            border-radius: 99px; padding: 4px; margin-bottom: 14px; }
+        .hist-tab { flex: 1; border: none; background: transparent; color: var(--muted); padding: 9px 0;
+            border-radius: 99px; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
+        .hist-tab.active { background: var(--accent); color: #fff; }
+        .hist-summary { text-align: center; color: var(--muted); font-size: 0.8rem; margin-bottom: 6px; }
+        .hist-month { margin: 16px 4px 8px; font-size: 0.8rem; font-weight: 800; color: var(--accent); }
+        .hist-empty { text-align: center; color: var(--muted); font-size: 0.88rem; line-height: 1.6; padding: 30px 10px; }
+        .hist-session { background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+            margin-bottom: 8px; overflow: hidden; }
+        .hist-session summary { display: flex; align-items: center; gap: 12px; padding: 10px 14px;
+            cursor: pointer; list-style: none; }
+        .hist-session summary::-webkit-details-marker { display: none; }
+        .hist-date { display: flex; flex-direction: column; align-items: center; min-width: 34px;
+            color: var(--accent); line-height: 1.1; }
+        .hist-date b { font-size: 1.15rem; }
+        .hist-date small { font-size: 0.65rem; color: var(--muted); }
+        .hist-day { flex: 1; font-weight: 700; color: var(--text); font-size: 0.92rem; }
+        .hist-count { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+        .hist-ex-list { padding: 0 14px 6px; }
+        .hist-ex-row { display: flex; align-items: baseline; gap: 8px; padding: 7px 0;
+            font-size: 0.82rem; cursor: pointer; }
+        .hist-ex-row + .hist-ex-row { border-top: 1px solid rgba(var(--accent-rgb),0.10); }
+        .hist-ex-row.muted { color: var(--muted); cursor: default; }
+        .hist-ex-name { flex: 1; color: var(--text); min-width: 0; }
+        .hist-ex-reps { color: var(--muted); white-space: nowrap; }
+        .hist-ex-w { color: var(--text); font-weight: 700; white-space: nowrap; text-align: right; }
+        .hist-del { display: block; margin: 4px 14px 12px auto; background: none; border: none;
+            color: var(--danger); font-size: 0.76rem; cursor: pointer; }
+        .hist-search { width: 100%; margin-bottom: 10px; }
+        .hist-ex-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+            padding: 11px 14px; margin-bottom: 8px; cursor: pointer; }
+        .hist-ex-card-name { font-weight: 700; color: var(--text); font-size: 0.92rem; }
+        .hist-ex-card-meta { margin-top: 3px; font-size: 0.76rem; color: var(--muted); }
+
+        /* ── MODAL PROGRESO DE UN EJERCICIO ── */
+        .timer-modal-box.exh-box { position: relative; width: min(92vw, 420px); max-height: 86dvh; overflow-y: auto;
+            padding: 20px 18px 16px; background: var(--bg, #14100c); }
+        [data-theme="light"] .timer-modal-box.exh-box { background: #f3ebde; }
+        .exh-close { position: absolute; top: 10px; right: 10px; background: none; border: none;
+            color: var(--muted); font-size: 1rem; cursor: pointer; padding: 6px; }
+        .timer-modal-title.exh-title { text-transform: none; letter-spacing: 0; font-size: 1rem; font-weight: 800;
+            color: var(--text); padding: 0 26px; }
+        .exh-stats { display: flex; gap: 8px; margin-bottom: 12px; }
+        .exh-stats > div { flex: 1; background: var(--surface); border-radius: 12px; padding: 8px 4px; text-align: center; }
+        .exh-stats small { display: block; font-size: 0.66rem; color: var(--muted); }
+        .exh-stats b { font-size: 0.95rem; color: var(--text); }
+        .exh-chart { position: relative; margin-bottom: 8px; }
+        .exh-chart-title { font-size: 0.72rem; color: var(--muted); margin-bottom: 2px; }
+        .exh-grid { stroke: var(--muted); stroke-opacity: 0.25; stroke-width: 1; }
+        .exh-axis { fill: var(--muted); font-size: 9px; }
+        .exh-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+        .exh-dot { fill: var(--accent); stroke: var(--surface-h); stroke-width: 2; }
+        .exh-lbl { fill: var(--text); font-size: 10px; font-weight: 700; }
+        .exh-pt { cursor: pointer; }
+        .exh-tip { position: absolute; top: 0; right: 0; background: var(--text); color: var(--bg, #14100c);
+            font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 8px; opacity: 0; transition: opacity 0.2s; }
+        [data-theme="light"] .exh-tip { color: #f3ebde; }
+        .exh-tip.show { opacity: 1; }
+        .exh-nochart { font-size: 0.78rem; color: var(--muted); text-align: center; margin: 6px 0 10px; }
+        .exh-list { margin-top: 4px; }
+
         /* ── FINALIZAR DÍA (al final de la lista, siempre visible) ── */
         .finish-day-wrap { margin: 18px 0 34px; text-align: center; }
         .finish-day-btn {
@@ -811,6 +886,14 @@
             transition: background 0.15s, color 0.15s;
         }
         .stepper-btn:active { background: rgba(232,114,42,0.2); color: var(--accent); }
+        /* Celulares angostos (≤ 400 px): dos steppers por fila sin que se corte el "+" */
+        .stat-cell { min-width: 0; }
+        @media (max-width: 400px) {
+            .stat-cell { padding-left: 4px; padding-right: 4px; }
+            .stepper-box { gap: 5px; }
+            .stepper-box input { width: 54px !important; height: 46px; font-size: 1.3rem; }
+            .stepper-btn { width: 36px; height: 38px; }
+        }
 
         /* ── DELTA PESO ── */
         .weight-delta {
@@ -1556,6 +1639,7 @@
     <div id="workout-view" class="view"></div>
 
     <div id="routine-view" class="view"></div>
+    <div id="history-view" class="view"></div>
 
     <div id="settings-view" class="view">
         <div class="settings-card settings-container">
@@ -1566,6 +1650,7 @@
                 <h3 style="color:var(--text); margin-bottom:8px; font-size:0.85rem; letter-spacing:1px; text-align:left;">Mi Rutina</h3>
                 <p style="margin-bottom:12px; font-size:0.82rem; color:var(--muted); text-align:left;">Ver y exportar la rutina actual con los últimos pesos registrados.</p>
                 <button class="add-ex-btn" style="width:100%;" onclick="openRoutineSnapshot()">Ver Rutina Actual</button>
+                <button class="add-ex-btn" style="width:100%; margin-top:10px;" onclick="openHistory()">📅 Historial de entrenamientos</button>
             </div>
 
             <!-- Logo de la app (header + ícono) -->
@@ -2401,6 +2486,7 @@
             document.getElementById('dashboard-view').classList.remove('active');
             document.getElementById('settings-view').classList.remove('active');
             document.getElementById('routine-view').classList.remove('active');
+            document.getElementById('history-view').classList.remove('active');
             document.getElementById('workout-view').classList.add('active');
             document.querySelector('header').classList.add('day-view');
 
@@ -2488,6 +2574,20 @@
             }
             if (!defLink && item.url) defLink = item.url;
             if (!defImg  && item.img) defImg  = item.img;
+
+            // Progreso: qué hiciste la vez anterior y tu récord de peso
+            const prog = exerciseProgress(item.n, _progressIdx || {});
+            let hasProg = false;
+            if (prog.prev) {
+                const w = entryWeightText(prog.prev);
+                historyLabel = `Anterior ${isoShort(prog.prev.fecha)}: <span>${escHtml((w ? w + ' · ' : '') + entryRepsText(prog.prev))}</span>`;
+                hasProg = true;
+            }
+            if (prog.pr) {
+                historyLabel += `${hasProg ? ' ' : ''}<span class="pr-chip">🏆 ${fmtKg(prog.pr.w)}</span>`;
+                hasProg = true;
+            }
+            const prWeight = prog.pr ? prog.pr.w : '';
 
             const isFallo   = defReps === 'Fallo';
             const defFalloA = defCombined ? !!(comboFallo[item.n]?.a) : false;
@@ -2633,7 +2733,7 @@
                             <label class="stat-label">Peso A kg</label>
                             <div class="stepper-box">
                                 <button class="stepper-btn" onclick="stepWeight1(this,-2.5)">−</button>
-                                <input type="number" inputmode="decimal" min="0" step="any" class="in-w1 weight-input" placeholder="0" value="${defWeight}" data-prev="${prevWeight}">
+                                <input type="number" inputmode="decimal" min="0" step="any" class="in-w1 weight-input" placeholder="0" value="${defWeight}" data-prev="${prevWeight}" data-pr="${prWeight}">
                                 <button class="stepper-btn" onclick="stepWeight1(this,2.5)">＋</button>
                             </div>
                             ${deltaHtml}
@@ -2675,7 +2775,7 @@
                             <label class="stat-label">Peso kg</label>
                             <div class="stepper-box">
                                 <button class="stepper-btn" onclick="stepWeight(this,-2.5)">−</button>
-                                <input type="number" inputmode="decimal" min="0" step="any" class="in-weight weight-input" placeholder="0" value="${defWeight}" data-prev="${prevWeight}">
+                                <input type="number" inputmode="decimal" min="0" step="any" class="in-weight weight-input" placeholder="0" value="${defWeight}" data-prev="${prevWeight}" data-pr="${prWeight}">
                                 <button class="stepper-btn" onclick="stepWeight(this,2.5)">＋</button>
                             </div>
                             ${deltaHtml}
@@ -2686,7 +2786,7 @@
                 <div class="fallo-grid" style="${(isFallo && !defCombined) ? 'display:flex' : 'display:none'}">${falloRowsHtml}</div>
                 <div class="combo-grid" style="${defCombined && (defFalloA || defFalloB) ? 'display:flex' : 'display:none'}">${comboRowsHtml}</div>
                 ${checksHtml}
-                <div class="mini-history">${historyLabel}</div>
+                <div class="mini-history${hasProg ? ' has-prog' : ''}"${prog.count ? ` onclick="openExerciseHistory('${safeName}')" title="Ver progreso"` : ''}>${historyLabel}${prog.count ? ' <span class="prog-link">📈</span>' : ''}</div>
                 ${defImg ? `<div class="photo-wrap-row">${photoSection}</div>` : photoSection}
                 ${notesSection}
                 ${linkSection}
@@ -2700,9 +2800,11 @@
             return el;
         }
 
+        let _progressIdx = null; // historial por ejercicio, calculado una vez por render
         function renderExerciseList(dayData, savedData) {
             const container = document.getElementById('workout-view');
             container.innerHTML = '';
+            _progressIdx = historyByExercise();
             let _restSepIdx = 0;
 
             const exerciseCount = dayData.ejercicios.filter(e => !e.titulo).length;
@@ -2822,6 +2924,7 @@
             document.getElementById('dashboard-view').classList.remove('active');
             document.getElementById('workout-view').classList.remove('active');
             document.getElementById('routine-view').classList.remove('active');
+            document.getElementById('history-view').classList.remove('active');
             document.getElementById('settings-view').classList.add('active');
             document.getElementById('back-btn').classList.remove('hidden');
             document.getElementById('settings-btn').classList.add('hidden');
@@ -2852,6 +2955,7 @@
             document.getElementById('dashboard-view').classList.remove('active');
             document.getElementById('workout-view').classList.remove('active');
             document.getElementById('settings-view').classList.remove('active');
+            document.getElementById('history-view').classList.remove('active');
             document.getElementById('routine-view').classList.add('active');
             document.getElementById('back-btn').classList.remove('hidden');
             document.getElementById('settings-btn').classList.add('hidden');
@@ -2864,6 +2968,7 @@
 
         function closeRoutineSnapshot() {
             document.getElementById('routine-view').classList.remove('active');
+            document.getElementById('history-view').classList.remove('active');
             openSettings();
         }
 
@@ -3105,7 +3210,7 @@ ${rows}
         }
 
         // Claves que forman parte del backup (export/import)
-        const BACKUP_KEYS = ['gym_data', 'gym_logs', 'gym_config', 'gym_routine_structure_v8'];
+        const BACKUP_KEYS = ['gym_data', 'gym_logs', 'gym_config', 'gym_routine_structure_v8', 'gym_history'];
 
         function currentBackup() {
             const b = {};
@@ -3158,6 +3263,13 @@ ${rows}
             if (obj.gym_config !== undefined) {
                 if (isPlainObj(obj.gym_config)) { res.data.gym_config = obj.gym_config; res.parts.push('ajustes'); }
                 else res.warnings.push('gym_config con formato inválido, se omite');
+            }
+            if (obj.gym_history !== undefined) {
+                if (Array.isArray(obj.gym_history)) {
+                    const valid = obj.gym_history.filter(x => isPlainObj(x) && x.fecha && Array.isArray(x.ejercicios));
+                    res.data.gym_history = valid;
+                    res.parts.push(`historial (${valid.length} entrenamiento${valid.length === 1 ? '' : 's'})`);
+                } else res.warnings.push('gym_history con formato inválido, se omite');
             }
             if (!res.parts.length) return { error: 'No se encontraron datos de la app en el archivo' };
             return res;
@@ -3304,6 +3416,355 @@ ${rows}
             const saved = before - storageUsage().total;
             renderStorageInfo();
             showToast(n ? `✓ ${n} imagen${n === 1 ? '' : 'es'} optimizada${n === 1 ? '' : 's'} (−${(saved / 1024 / 1024).toFixed(1).replace('.', ',')} MB)` : 'Las fotos ya están optimizadas', 3500);
+        }
+
+        // ══════════════════════════════════════════════════════════════
+        // HISTORIAL POR SESIÓN (gym_history)
+        // Cada vez que se finaliza un día se guarda una foto de lo que se hizo:
+        // { id, fecha: ISO, dia, dayName, ejercicios: [{ n, sets, reps, weight,
+        //   completed, falloData?, combined?, reps2?, weight2?, comboData? }] }
+        // Sin imágenes, para que no ocupe memoria.
+        // ══════════════════════════════════════════════════════════════
+        function getHistory() {
+            const h = readJSON('gym_history', null);
+            return Array.isArray(h) ? h : [];
+        }
+        const saveHistory = h => writeJSON('gym_history', h);
+
+        const isoToDisplay = iso => {
+            const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+            return m ? `${parseInt(m[3])}/${parseInt(m[2])}/${m[1]}` : '';
+        };
+        const isoShort = iso => {
+            const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+            return m ? `${parseInt(m[3])}/${parseInt(m[2])}` : '';
+        };
+        const fmtKg = w => {
+            const v = parseFloat(String(w).replace(',', '.'));
+            if (isNaN(v)) return '';
+            return (Number.isInteger(v) ? String(v) : v.toFixed(1)).replace('.', ',') + ' kg';
+        };
+        // "dd/mm/yyyy" (gym_data.fecha) -> "yyyy-mm-dd"
+        const dmyToIso = s => {
+            const m = String(s || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+            return m ? `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}` : '';
+        };
+
+        // Ejercicio guardado -> entrada de historial (o null si no se hizo nada)
+        function exerciseEntry(name, sd, completed) {
+            if (!sd) return null;
+            const fallo = (sd.falloData || []).filter(v => v !== '' && v != null);
+            const combo = (sd.comboData || []).filter(r => r && (r[0] || r[1]));
+            if (!completed && !fallo.length && !combo.length) return null;
+            const e = { n: name, sets: sd.sets || '', reps: sd.reps || '', weight: sd.weight || '', completed: completed || 0 };
+            if (sd.combined) {
+                e.combined = true; e.reps2 = sd.reps2 || ''; e.weight2 = sd.weight2 || '';
+                if (combo.length) e.comboData = sd.comboData;
+                if (sd.comboFalloA) e.falloA = true;
+                if (sd.comboFalloB) e.falloB = true;
+            } else if (sd.reps === 'Fallo' && fallo.length) {
+                e.falloData = sd.falloData;
+            }
+            return e;
+        }
+
+        function buildSession(dayIdx, isoTs, onlyFecha) {
+            const day = routineData[dayIdx];
+            const data = getExData();
+            const ejercicios = [];
+            day.ejercicios.forEach(it => {
+                if (!it.n || it.active === false) return;
+                const sd = data[it.n];
+                if (!sd) return;
+                if (onlyFecha && sd.fecha !== onlyFecha) return;
+                const own = sd.completedDia === undefined || sd.completedDia === day.dia;
+                const e = exerciseEntry(it.n, sd, own ? (sd.completed || 0) : 0);
+                if (e) ejercicios.push(e);
+            });
+            return {
+                id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+                fecha: isoTs, dia: day.dia,
+                dayName: day.nombre.replace(/^Día \d+ – /, ''),
+                ejercicios
+            };
+        }
+
+        // Guarda la sesión del día. Si ya había una del mismo día y fecha, la reemplaza.
+        function recordSession(dayIdx, isoTs) {
+            if (!routineData[dayIdx]) return;
+            const s = buildSession(dayIdx, isoTs);
+            const h = getHistory();
+            const i = h.findIndex(x => x.dayName === s.dayName && String(x.fecha).slice(0, 10) === s.fecha.slice(0, 10));
+            if (i >= 0) { s.id = h[i].id; h[i] = s; } else h.push(s);
+            h.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+            saveHistory(h);
+        }
+
+        // Primera vez: arma el historial con lo que ya había (último día finalizado
+        // de cada día + pesos guardados con esa misma fecha). No pisa nada.
+        function seedHistoryIfMissing() {
+            if (localStorage.getItem('gym_history') !== null) return;
+            const logs = getLogs();
+            const h = [];
+            routineData.forEach((day, idx) => {
+                const ts = logs[day.dia];
+                const iso = ts && /^\d{4}-\d{2}-\d{2}/.test(ts) ? ts : '';
+                if (!iso) return;
+                const s = buildSession(idx, iso, isoToDisplay(iso).split('/').map((p, i) => i < 2 ? p.padStart(2, '0') : p).join('/'));
+                if (s.ejercicios.length) h.push(s);
+            });
+            h.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+            saveHistory(h);
+        }
+
+        // Si se renombra un ejercicio, el historial lo sigue (salvo que el nombre
+        // viejo siga en uso en otro día).
+        function renameInHistory(oldName, newName, oldStillUsed) {
+            if (oldStillUsed) return;
+            const h = getHistory();
+            let changed = false;
+            h.forEach(s => (s.ejercicios || []).forEach(e => { if (e.n === oldName) { e.n = newName; changed = true; } }));
+            if (changed) saveHistory(h);
+        }
+
+        // Índice nombre -> [{ fecha, ...entrada }] ordenado por fecha (viejo a nuevo)
+        function historyByExercise() {
+            const idx = {};
+            getHistory().forEach(s => (s.ejercicios || []).forEach(e => {
+                (idx[e.n] = idx[e.n] || []).push({ ...e, fecha: s.fecha, dayName: s.dayName });
+            }));
+            return idx;
+        }
+
+        const entryWeight = e => {
+            const v = parseFloat(String(e.weight || '').replace(',', '.'));
+            return isNaN(v) ? null : v;
+        };
+
+        // Texto corto de lo hecho: "4×10", "20/18/15", "A 10/10 + B 9/7"
+        function entryRepsText(e) {
+            if (e.combined) {
+                if (e.comboData && e.comboData.length) {
+                    const a = e.comboData.map(r => r[0]).filter(Boolean).join('/');
+                    const b = e.comboData.map(r => r[1]).filter(Boolean).join('/');
+                    return `A ${a || e.reps || '—'} + B ${b || e.reps2 || '—'}`;
+                }
+                return `${e.sets || '?'}× (A ${e.reps || '—'} + B ${e.reps2 || '—'})`;
+            }
+            if (e.falloData && e.falloData.some(v => v)) return e.falloData.filter(v => v).join('/') + ' (fallo)';
+            const sets = e.completed || e.sets;
+            return e.reps && e.reps !== 'Fallo' ? `${sets}×${e.reps}` : `${sets} series`;
+        }
+        function entryWeightText(e) {
+            if (e.combined) {
+                const a = fmtKg(e.weight), b = fmtKg(e.weight2);
+                return a || b ? `${a || '—'} + ${b || '—'}` : '';
+            }
+            return fmtKg(e.weight);
+        }
+
+        // Para la card: sesión anterior (antes de hoy) y récord de peso
+        function exerciseProgress(name, idx) {
+            const list = (idx || historyByExercise())[name] || [];
+            const todayIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+            const prev = [...list].reverse().find(e => String(e.fecha).slice(0, 10) < todayIso) || null;
+            let pr = null;
+            list.forEach(e => { const w = entryWeight(e); if (w !== null && w > 0 && (!pr || w > pr.w)) pr = { w, fecha: e.fecha }; });
+            return { prev, pr, count: list.length };
+        }
+
+        // ── VISTA HISTORIAL ──
+        let _historyTab = 'sesiones';
+
+        function openHistory() {
+            history.pushState({ page: 'history' }, '');
+            ['dashboard-view', 'workout-view', 'settings-view', 'routine-view'].forEach(id => document.getElementById(id).classList.remove('active'));
+            document.getElementById('history-view').classList.add('active');
+            document.getElementById('back-btn').classList.remove('hidden');
+            document.getElementById('settings-btn').classList.add('hidden');
+            document.getElementById('add-day-btn').classList.add('hidden');
+            renderHistory();
+        }
+
+        function closeHistory() {
+            document.getElementById('history-view').classList.remove('active');
+            openSettings();
+        }
+
+        function setHistoryTab(tab) { _historyTab = tab; renderHistory(); }
+
+        function renderHistory() {
+            const el = document.getElementById('history-view');
+            const h = getHistory();
+            const tabs = `
+                <div class="hist-tabs">
+                    <button class="hist-tab${_historyTab === 'sesiones' ? ' active' : ''}" onclick="setHistoryTab('sesiones')">Por día</button>
+                    <button class="hist-tab${_historyTab === 'ejercicios' ? ' active' : ''}" onclick="setHistoryTab('ejercicios')">Por ejercicio</button>
+                </div>`;
+            if (!h.length) {
+                el.innerHTML = `<div class="hist-wrap"><h2 class="hist-title">Historial</h2>${tabs}
+                    <div class="hist-empty">Todavía no hay entrenamientos guardados.<br>Se guardan solos cada vez que tocás <b>Finalizar día</b>.</div></div>`;
+                return;
+            }
+            let body = '';
+            if (_historyTab === 'sesiones') {
+                const weeks = new Set(h.map(s => weekKey(s.fecha))).size;
+                body += `<div class="hist-summary">${h.length} entrenamiento${h.length === 1 ? '' : 's'} · ${weeks} semana${weeks === 1 ? '' : 's'}</div>`;
+                let lastMonth = '';
+                [...h].reverse().forEach(s => {
+                    const d = new Date(String(s.fecha).slice(0, 10) + 'T12:00');
+                    const month = d.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
+                    if (month !== lastMonth) {
+                        body += `<div class="hist-month">${month.charAt(0).toUpperCase() + month.slice(1)}</div>`;
+                        lastMonth = month;
+                    }
+                    const wd = d.toLocaleDateString('es-AR', { weekday: 'short' }).replace('.', '');
+                    const rows = (s.ejercicios || []).map(e => `
+                        <div class="hist-ex-row" onclick="openExerciseHistory('${jsArg(e.n)}')">
+                            <span class="hist-ex-name">${escHtml(e.n)}</span>
+                            <span class="hist-ex-reps">${escHtml(entryRepsText(e))}</span>
+                            <span class="hist-ex-w">${escHtml(entryWeightText(e))}</span>
+                        </div>`).join('') || '<div class="hist-ex-row muted">Sin ejercicios registrados</div>';
+                    body += `
+                        <details class="hist-session">
+                            <summary>
+                                <span class="hist-date"><b>${d.getDate()}</b><small>${wd}</small></span>
+                                <span class="hist-day">${escHtml(s.dayName)}</span>
+                                <span class="hist-count">${(s.ejercicios || []).length} ej.</span>
+                            </summary>
+                            <div class="hist-ex-list">${rows}</div>
+                            <button class="hist-del" onclick="deleteSession('${jsArg(s.id)}')">Borrar este registro</button>
+                        </details>`;
+                });
+            } else {
+                const idx = historyByExercise();
+                const names = Object.keys(idx).sort((a, b) => a.localeCompare(b, 'es'));
+                body += `<input type="text" class="search-input hist-search" placeholder="Buscar ejercicio..." oninput="filterHistoryExercises(this.value)">`;
+                names.forEach(n => {
+                    const list = idx[n];
+                    const last = list[list.length - 1];
+                    const { pr } = exerciseProgress(n, idx);
+                    body += `
+                        <div class="hist-ex-card" data-name="${escHtml(n.toLowerCase())}" onclick="openExerciseHistory('${jsArg(n)}')">
+                            <div class="hist-ex-card-name">${escHtml(n)}</div>
+                            <div class="hist-ex-card-meta">
+                                ${list.length} vez${list.length === 1 ? '' : 'es'} · última ${isoShort(last.fecha)}: ${escHtml(entryWeightText(last) || entryRepsText(last))}
+                                ${pr ? `<span class="pr-chip">🏆 ${fmtKg(pr.w)}</span>` : ''}
+                            </div>
+                        </div>`;
+                });
+            }
+            el.innerHTML = `<div class="hist-wrap"><h2 class="hist-title">Historial</h2>${tabs}${body}</div>`;
+        }
+
+        function weekKey(iso) {
+            const d = new Date(String(iso).slice(0, 10) + 'T12:00');
+            const day = (d.getDay() + 6) % 7; // lunes = 0
+            d.setDate(d.getDate() - day);
+            return d.toISOString().slice(0, 10);
+        }
+
+        function filterHistoryExercises(q) {
+            q = q.toLowerCase().trim();
+            document.querySelectorAll('.hist-ex-card').forEach(c => {
+                c.style.display = !q || c.dataset.name.includes(q) ? '' : 'none';
+            });
+        }
+
+        function deleteSession(id) {
+            confirmModal('¿Borrar este entrenamiento del historial? No cambia la rutina ni los pesos actuales.', () => {
+                saveHistory(getHistory().filter(s => s.id !== id));
+                renderHistory();
+                showToast('Registro borrado');
+            });
+        }
+
+        // ── PROGRESO DE UN EJERCICIO (modal con gráfico) ──
+        function openExerciseHistory(name) {
+            const list = historyByExercise()[name] || [];
+            const old = document.getElementById('exh-modal');
+            if (old) old.remove();
+            const overlay = document.createElement('div');
+            overlay.id = 'exh-modal';
+            overlay.className = 'timer-modal-overlay';
+            const { pr } = exerciseProgress(name);
+            const rows = [...list].reverse().map(e => `
+                <div class="hist-ex-row">
+                    <span class="hist-ex-name">${isoToDisplay(e.fecha)}</span>
+                    <span class="hist-ex-reps">${escHtml(entryRepsText(e))}</span>
+                    <span class="hist-ex-w">${escHtml(entryWeightText(e))}</span>
+                </div>`).join('');
+            overlay.innerHTML = `
+                <div class="timer-modal-box exh-box" onclick="event.stopPropagation()">
+                    <button class="exh-close" onclick="closeExerciseHistory()" aria-label="Cerrar">✕</button>
+                    <div class="timer-modal-title exh-title">${escHtml(name)}</div>
+                    ${list.length ? `
+                        <div class="exh-stats">
+                            <div><small>Veces</small><b>${list.length}</b></div>
+                            <div><small>Último peso</small><b>${escHtml(fmtKg(list[list.length - 1].weight) || '—')}</b></div>
+                            <div><small>Récord</small><b>${pr ? fmtKg(pr.w) : '—'}</b></div>
+                        </div>
+                        ${weightChartSvg(list)}
+                        <div class="exh-list">${rows}</div>`
+                    : '<div class="hist-empty">Todavía no hay registros de este ejercicio.<br>Se guardan al tocar <b>Finalizar día</b>.</div>'}
+                </div>`;
+            overlay.addEventListener('click', closeExerciseHistory);
+            document.body.appendChild(overlay);
+            history.pushState({ page: 'exhModal' }, '');
+        }
+
+        function closeExerciseHistory() {
+            const m = document.getElementById('exh-modal');
+            if (m) m.remove();
+        }
+
+        // Gráfico de línea del peso en el tiempo (una sola serie, color de acento).
+        // Etiquetas directas solo en el primero, el último y el récord; tocar un
+        // punto muestra fecha y peso.
+        function weightChartSvg(list) {
+            const pts = list.map(e => ({ w: entryWeight(e), f: e.fecha })).filter(p => p.w !== null && p.w > 0);
+            if (pts.length < 2) return pts.length ? '' : '<div class="exh-nochart">Sin pesos cargados para graficar</div>';
+            const W = 300, H = 140, padL = 34, padR = 14, padT = 18, padB = 22;
+            const ws = pts.map(p => p.w);
+            let min = Math.min(...ws), max = Math.max(...ws);
+            if (min === max) { min -= 2.5; max += 2.5; }
+            const span = max - min; min -= span * 0.1; max += span * 0.1;
+            const x = i => padL + (pts.length === 1 ? 0 : i * (W - padL - padR) / (pts.length - 1));
+            const y = w => padT + (1 - (w - min) / (max - min)) * (H - padT - padB);
+            const path = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.w).toFixed(1)}`).join(' ');
+            const prI = ws.indexOf(Math.max(...ws));
+            const labelIdx = new Set([0, pts.length - 1]);
+            if (pts[prI].w !== pts[pts.length - 1].w) labelIdx.add(prI);
+            const grid = [min + (max - min) * 0.15, (min + max) / 2, max - (max - min) * 0.15].map(v => `
+                <line x1="${padL}" x2="${W - padR}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="exh-grid"/>
+                <text x="${padL - 6}" y="${(y(v) + 3).toFixed(1)}" class="exh-axis" text-anchor="end">${Math.round(v)}</text>`).join('');
+            const dots = pts.map((p, i) => `
+                <g class="exh-pt" onclick="event.stopPropagation();showChartTip(this,'${isoShort(p.f)}','${fmtKg(p.w)}')">
+                    <circle cx="${x(i).toFixed(1)}" cy="${y(p.w).toFixed(1)}" r="14" fill="transparent"/>
+                    <circle cx="${x(i).toFixed(1)}" cy="${y(p.w).toFixed(1)}" r="4" class="exh-dot"/>
+                    ${labelIdx.has(i) ? `<text x="${x(i).toFixed(1)}" y="${(y(p.w) - 9).toFixed(1)}" class="exh-lbl" text-anchor="${i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle'}">${String(p.w).replace('.', ',')}</text>` : ''}
+                </g>`).join('');
+            return `
+                <div class="exh-chart">
+                    <div class="exh-chart-title">Peso (kg) por sesión</div>
+                    <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Evolución del peso">
+                        ${grid}
+                        <path d="${path}" class="exh-line"/>
+                        ${dots}
+                        <text x="${padL}" y="${H - 6}" class="exh-axis">${isoShort(pts[0].f)}</text>
+                        <text x="${W - padR}" y="${H - 6}" class="exh-axis" text-anchor="end">${isoShort(pts[pts.length - 1].f)}</text>
+                    </svg>
+                    <div class="exh-tip" id="exh-tip"></div>
+                </div>`;
+        }
+
+        function showChartTip(g, fecha, peso) {
+            const tip = document.getElementById('exh-tip');
+            if (!tip) return;
+            tip.textContent = `${fecha} · ${peso}`;
+            tip.classList.add('show');
+            clearTimeout(tip._t);
+            tip._t = setTimeout(() => tip.classList.remove('show'), 2500);
         }
 
         // --- IMAGE ---
@@ -3524,6 +3985,7 @@ ${rows}
                         if (!usedElsewhere(oldName)) delete allData[oldName];
                         saveExData(allData);
                     }
+                    renameInHistory(oldName, newName, usedElsewhere(oldName));
                     openWorkout(dayIdx);
                 };
                 if (getExData()[newName] || usedElsewhere(newName)) {
@@ -3596,8 +4058,16 @@ ${rows}
             const day = routineData[idx];
             if (!day) return;
             const logs = getLogs();
+            const unmarkedTs = logs[day.dia];
             delete logs[day.dia];
             saveLogs(logs);
+            // El registro de esa fecha sale del historial (se marcó por error o se rehace)
+            if (unmarkedTs) {
+                const dayName = day.nombre.replace(/^Día \d+ – /, '');
+                const h = getHistory();
+                const keep = h.filter(x => !(x.dayName === dayName && String(x.fecha).slice(0, 10) === String(unmarkedTs).slice(0, 10)));
+                if (keep.length !== h.length) saveHistory(keep);
+            }
             // Reset completed circles for every exercise in this day
             const data = getExData();
             let changed = false;
@@ -3682,6 +4152,7 @@ ${rows}
             const logs = getLogs();
             logs[routineData[_dayActionIdx].dia] = timestamp;
             saveLogs(logs);
+            recordSession(_dayActionIdx, timestamp);
             closeDayActionSheet();
             showToast('✓ Día marcado como finalizado');
             renderDashboard();
@@ -4063,7 +4534,8 @@ ${rows}
                         falloData, comboData, link, img, notes, completed, completedDia, fecha: today };
                 }
                 const histEl = card.querySelector('.mini-history');
-                if (histEl) {
+                // Si la card muestra la sesión anterior/récord, no se reemplaza
+                if (histEl && !histEl.classList.contains('has-prog')) {
                     if (isCombined && (weight || weight2)) {
                         histEl.innerHTML = `Actualizado: <span>${today} · ${weight||'?'}kg + ${weight2||'?'}kg</span>`;
                     } else if (isFallo && falloData.some(v=>v)) {
@@ -4085,6 +4557,7 @@ ${rows}
             logs[routineData[currentDayIdx].dia] = timestamp;
             saveLogs(logs);
             saveCurrentWorkoutState();
+            recordSession(currentDayIdx, timestamp);
             const btn = document.getElementById('finish-day-btn');
             if (btn) { btn.textContent = '✓ ¡Día guardado!'; btn.classList.add('saved'); btn.disabled = true; }
             showToast('✓ Día finalizado');
@@ -4102,6 +4575,7 @@ ${rows}
             document.getElementById('workout-view').classList.remove('active');
             document.getElementById('settings-view').classList.remove('active');
             document.getElementById('routine-view').classList.remove('active');
+            document.getElementById('history-view').classList.remove('active');
             document.getElementById('dashboard-view').classList.add('active');
             document.getElementById('back-btn').classList.add('hidden');
             document.getElementById('settings-btn').classList.remove('hidden');
@@ -4129,6 +4603,9 @@ ${rows}
             if (document.getElementById('timer-modal')) {
                 closeTimerModal(); return;
             }
+            if (document.getElementById('exh-modal')) {
+                closeExerciseHistory(); return;
+            }
             if (document.getElementById('ex-options-modal').classList.contains('open')) {
                 closeExOptions(); return;
             }
@@ -4149,6 +4626,9 @@ ${rows}
             }
             if (document.getElementById('routine-view').classList.contains('active')) {
                 closeRoutineSnapshot(); return;
+            }
+            if (document.getElementById('history-view').classList.contains('active')) {
+                closeHistory(); return;
             }
             const backBtn = document.getElementById('back-btn');
             if (backBtn && !backBtn.classList.contains('hidden')) goHome();
@@ -4966,6 +5446,9 @@ ${rows}
             if (diff > 0)      { deltaEl.className = 'weight-delta up';   deltaEl.textContent = `↑ +${fmt(diff)}kg`; }
             else if (diff < 0) { deltaEl.className = 'weight-delta down'; deltaEl.textContent = `↓ ${fmt(diff)}kg`; }
             else               { deltaEl.className = 'weight-delta eq';   deltaEl.textContent = `Último peso: ${fmt(prev)}kg`; }
+            // Superar el récord histórico se festeja
+            const pr = parseFloat(input.dataset.pr);
+            if (!isNaN(pr) && curr > pr) deltaEl.textContent += ' · 🏆 récord';
         }
 
         function updateWeightDelta(card) {
@@ -5593,6 +6076,7 @@ ${rows}
                 routineData = JSON.parse(JSON.stringify(defaultRoutine));
                 setTimeout(() => showToast('⚠ No se pudo leer la rutina guardada. Importá un backup', 6000), 1500);
             }
+            try { seedHistoryIfMissing(); } catch (e) { console.error('Historial', e); }
             const config = getConfig();
             // Match splash icon to user's custom icon if set
             if (config.appIcon) {
