@@ -692,6 +692,13 @@
         .fab:active { transform: translateX(-50%) scale(0.98); }
         .fab.visible { opacity: 1; pointer-events: auto; }
 
+        /* ── ESPACIO USADO (Ajustes) ── */
+        .storage-info { margin-top: 6px; text-align: left; }
+        .storage-bar { height: 8px; border-radius: 99px; background: var(--surface-h); overflow: hidden; }
+        .storage-bar-fill { height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.3s; }
+        .storage-bar-fill.warn { background: var(--danger); }
+        .storage-text { margin-top: 6px; font-size: 0.76rem; color: var(--muted); line-height: 1.4; }
+
         /* ── FINALIZAR DÍA (al final de la lista, siempre visible) ── */
         .finish-day-wrap { margin: 18px 0 34px; text-align: center; }
         .finish-day-btn {
@@ -774,7 +781,10 @@
             border-radius: 20px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.5px;
             opacity: 0; transition: opacity 0.25s ease, transform 0.25s ease;
             z-index: 300; pointer-events: none; white-space: nowrap;
+            max-width: calc(100vw - 32px); text-align: center;
         }
+        /* Mensajes largos (avisos) pasan a varios renglones en vez de cortarse */
+        #autosave-toast.long { white-space: normal; border-radius: 14px; padding: 10px 16px; line-height: 1.35; }
         #autosave-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
         @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
@@ -1616,6 +1626,9 @@
                     ⬆ Importar datos
                     <input type="file" accept=".json" class="file-input" onchange="importData(this)">
                 </label>
+                <button class="add-ex-btn" id="restore-autobackup-btn" style="width:100%; margin-bottom:10px; display:none;" onclick="restoreAutoBackup()">↺ Restaurar datos previos al último import</button>
+                <div id="storage-info" class="storage-info"></div>
+                <button class="add-ex-btn" style="width:100%; margin-top:10px;" onclick="optimizePhotos()">🗜 Optimizar fotos (liberar espacio)</button>
             </div>
             <button class="add-ex-btn" style="border-color:var(--danger); color:var(--danger); margin-top:10px;" onclick="resetApp()">Borrar todos los datos</button>
 
@@ -1983,11 +1996,39 @@
         let _timerModalName = null;   // name of exercise/rest currently in modal
 
         // --- HELPERS ---
-        const getLogs       = () => JSON.parse(localStorage.getItem('gym_logs') || '{}');
-        const getExData     = () => JSON.parse(localStorage.getItem('gym_data') || '{}');
-        const saveExData    = d  => localStorage.setItem('gym_data', JSON.stringify(d));
-        const getConfig     = () => JSON.parse(localStorage.getItem('gym_config') || '{}');
-        const saveConfig    = d  => localStorage.setItem('gym_config', JSON.stringify(d));
+        // Lectura segura: si una clave está corrupta no rompe la app; se guarda
+        // una copia del texto original (gym_corrupt_*) para no perderlo.
+        function readJSON(key, fallback) {
+            const raw = localStorage.getItem(key);
+            if (raw === null || raw === '') return fallback;
+            try { return JSON.parse(raw); }
+            catch (e) {
+                try { localStorage.setItem('gym_corrupt_' + key, raw); } catch (_) {}
+                console.error('Dato corrupto en', key, e);
+                return fallback;
+            }
+        }
+        // Escritura segura: si la memoria está llena avisa en lugar de fallar en silencio.
+        let _quotaWarnedAt = 0;
+        function writeJSON(key, value) {
+            try {
+                localStorage.setItem(key, JSON.stringify(value));
+                return true;
+            } catch (e) {
+                console.error('No se pudo guardar', key, e);
+                if (Date.now() - _quotaWarnedAt > 15000) {
+                    _quotaWarnedAt = Date.now();
+                    showToast('⚠ Memoria llena: no se guardó. Exportá un backup y optimizá las fotos en Ajustes', 6000);
+                }
+                return false;
+            }
+        }
+        const getLogs       = () => readJSON('gym_logs', {});
+        const saveLogs      = d  => writeJSON('gym_logs', d);
+        const getExData     = () => readJSON('gym_data', {});
+        const saveExData    = d  => writeJSON('gym_data', d);
+        const getConfig     = () => readJSON('gym_config', {});
+        const saveConfig    = d  => writeJSON('gym_config', d);
 
         // Nombre como argumento JS dentro de onclick="fn('...')": escapa \ ' y "
         function jsArg(s) {
@@ -2037,11 +2078,57 @@
             });
         }
 
+        // Valida y repara una rutina (guardada o importada) para que nunca rompa
+        // el render: días sin nombre, ejercicios sin "n", valores no texto, etc.
+        // Devuelve { days, changed, skipped }.
+        function normalizeRoutine(input) {
+            const out = { days: [], changed: false, skipped: 0 };
+            if (!Array.isArray(input)) { out.changed = true; return out; }
+            input.forEach((day, i) => {
+                if (!day || typeof day !== 'object') { out.skipped++; out.changed = true; return; }
+                const d = { ...day };
+                if (!Number.isFinite(Number(d.dia)) || Number(d.dia) < 1) { d.dia = i + 1; out.changed = true; }
+                else if (typeof d.dia !== 'number') { d.dia = Number(d.dia); out.changed = true; }
+                if (typeof d.nombre !== 'string' || !d.nombre.trim()) { d.nombre = `Día ${d.dia} – Sin nombre`; out.changed = true; }
+                if (typeof d.musculos !== 'string') { d.musculos = Array.isArray(d.musculos) ? d.musculos.join(', ') : ''; out.changed = true; }
+                const items = Array.isArray(d.ejercicios) ? d.ejercicios : [];
+                if (!Array.isArray(d.ejercicios)) out.changed = true;
+                d.ejercicios = [];
+                items.forEach(it => {
+                    if (it && typeof it.titulo === 'string' && it.titulo.trim()) { d.ejercicios.push(it); return; }
+                    if (it && (typeof it.n === 'string' || typeof it.n === 'number') && String(it.n).trim()) {
+                        const ex = { ...it, n: String(it.n).trim() };
+                        ['s', 'p', 'url', 'img'].forEach(k => {
+                            if (ex[k] !== undefined && typeof ex[k] !== 'string') { ex[k] = String(ex[k]); out.changed = true; }
+                        });
+                        if (ex.n !== it.n) out.changed = true;
+                        d.ejercicios.push(ex);
+                        return;
+                    }
+                    out.skipped++; out.changed = true;
+                });
+                out.days.push(d);
+            });
+            // Números de día únicos (si vienen repetidos se renumera en orden)
+            const dias = out.days.map(d => d.dia);
+            if (new Set(dias).size !== dias.length) {
+                out.days.forEach((d, i) => { d.dia = i + 1; d.nombre = d.nombre.replace(/^Día \d+/, `Día ${i + 1}`); });
+                out.changed = true;
+            }
+            return out;
+        }
+
         function loadRoutine() {
-            const storedV8 = localStorage.getItem('gym_routine_structure_v8');
-            if (storedV8) {
-                routineData = JSON.parse(storedV8);
-                return;
+            const storedV8 = readJSON('gym_routine_structure_v8', null);
+            if (storedV8 !== null) {
+                const fixed = normalizeRoutine(storedV8);
+                if (fixed.days.length) {
+                    routineData = fixed.days;
+                    if (fixed.changed) saveRoutineStructure();
+                    return;
+                }
+                // Rutina guardada inválida: se conserva una copia y se sigue con las migraciones
+                try { localStorage.setItem('gym_corrupt_routine', localStorage.getItem('gym_routine_structure_v8')); } catch (_) {}
             }
             const storedV7 = localStorage.getItem('gym_routine_structure_v7');
             if (storedV7) {
@@ -2141,7 +2228,7 @@
             saveRoutineStructure();
         }
         function saveRoutineStructure() {
-            localStorage.setItem('gym_routine_structure_v8', JSON.stringify(routineData));
+            writeJSON('gym_routine_structure_v8', routineData);
         }
 
         // --- INIT ---
@@ -2756,6 +2843,7 @@
             }
             // Build color swatches
             buildColorSwatches(config.accentColor || '#e8722a');
+            renderStorageInfo();
         }
 
         // --- ROUTINE SNAPSHOT ---
@@ -2999,10 +3087,10 @@ ${rows}
         function handleLogoUpload(input) {
             const file = input.files[0];
             if (!file) return;
-            resizeImage(file, 2000, 0.92, dataUrl => {
+            resizeImage(file, 1440, 0.82, dataUrl => {
                 const config = getConfig();
                 config.logo = dataUrl;
-                saveConfig(config);
+                if (!saveConfig(config)) return;
                 applyBgImage(dataUrl);
                 document.getElementById('current-bg-container').innerHTML = `<img src="${dataUrl}" class="current-logo"><br><span>Tocar para cambiar</span>`;
                 showToast('✓ Fondo actualizado');
@@ -3016,37 +3104,206 @@ ${rows}
             });
         }
 
-        function exportData() {
-            const keys = ['gym_data', 'gym_logs', 'gym_config', 'gym_routine_structure_v8'];
-            const backup = {};
-            keys.forEach(k => { const v = localStorage.getItem(k); if (v) backup[k] = JSON.parse(v); });
-            const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+        // Claves que forman parte del backup (export/import)
+        const BACKUP_KEYS = ['gym_data', 'gym_logs', 'gym_config', 'gym_routine_structure_v8'];
+
+        function currentBackup() {
+            const b = {};
+            BACKUP_KEYS.forEach(k => { const v = readJSON(k, undefined); if (v !== undefined) b[k] = v; });
+            return b;
+        }
+
+        function downloadJSON(obj, filename) {
+            const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
-            a.download = `gym_backup_${new Date().toISOString().slice(0,10)}.json`;
+            a.download = filename;
+            document.body.appendChild(a);
             a.click();
-            URL.revokeObjectURL(a.href);
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        }
+
+        function exportData() {
+            downloadJSON(currentBackup(), `gym_backup_${new Date().toISOString().slice(0,10)}.json`);
             showToast('✓ Exportado');
+        }
+
+        const isPlainObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+
+        // Valida un backup (o una rutina suelta hecha a mano) antes de importarlo.
+        function parseBackup(obj) {
+            const res = { data: {}, parts: [], warnings: [] };
+            if (Array.isArray(obj)) obj = { gym_routine_structure_v8: obj }; // rutina sola
+            if (!isPlainObj(obj)) return { error: 'El archivo no es un backup de la app' };
+            const routine = obj.gym_routine_structure_v8 ?? obj.gym_routine_structure_v7;
+            if (routine !== undefined) {
+                const norm = normalizeRoutine(routine);
+                if (!norm.days.length) return { error: 'La rutina del archivo no tiene días válidos' };
+                res.data.gym_routine_structure_v8 = norm.days;
+                const nEx = norm.days.reduce((n, d) => n + d.ejercicios.filter(e => e.n).length, 0);
+                res.parts.push(`rutina (${norm.days.length} día${norm.days.length === 1 ? '' : 's'}, ${nEx} ejercicio${nEx === 1 ? '' : 's'})`);
+                if (norm.skipped) res.warnings.push(`${norm.skipped} elemento(s) inválidos se omitieron`);
+            }
+            if (obj.gym_data !== undefined) {
+                if (isPlainObj(obj.gym_data)) {
+                    res.data.gym_data = obj.gym_data;
+                    res.parts.push(`pesos de ${Object.keys(obj.gym_data).filter(k => !k.startsWith('__')).length} ejercicios`);
+                } else res.warnings.push('gym_data con formato inválido, se omite');
+            }
+            if (obj.gym_logs !== undefined) {
+                if (isPlainObj(obj.gym_logs)) { res.data.gym_logs = obj.gym_logs; res.parts.push('días finalizados'); }
+                else res.warnings.push('gym_logs con formato inválido, se omite');
+            }
+            if (obj.gym_config !== undefined) {
+                if (isPlainObj(obj.gym_config)) { res.data.gym_config = obj.gym_config; res.parts.push('ajustes'); }
+                else res.warnings.push('gym_config con formato inválido, se omite');
+            }
+            if (!res.parts.length) return { error: 'No se encontraron datos de la app en el archivo' };
+            return res;
+        }
+
+        // Copia de lo actual antes de importar: se descarga como archivo y, si
+        // entra cómodo en memoria, se guarda también para restaurarla desde Ajustes.
+        function makeAutoBackup() {
+            const snap = currentBackup();
+            const fecha = new Date().toISOString();
+            downloadJSON(snap, `gym_backup_antes_de_importar_${fecha.slice(0,10)}.json`);
+            try {
+                const raw = JSON.stringify({ fecha, data: snap });
+                if (raw.length < 1500000) localStorage.setItem('gym_autobackup', raw);
+                else localStorage.removeItem('gym_autobackup');
+            } catch (e) { localStorage.removeItem('gym_autobackup'); }
+        }
+
+        // Escribe varias claves; si alguna falla (memoria llena) vuelve todo atrás.
+        function writeKeysAtomically(data) {
+            const prev = {};
+            Object.keys(data).forEach(k => { prev[k] = localStorage.getItem(k); });
+            for (const k of Object.keys(data)) {
+                try { localStorage.setItem(k, JSON.stringify(data[k])); }
+                catch (e) {
+                    Object.keys(prev).forEach(pk => {
+                        try { prev[pk] === null ? localStorage.removeItem(pk) : localStorage.setItem(pk, prev[pk]); } catch (_) {}
+                    });
+                    return false;
+                }
+            }
+            return true;
         }
 
         function importData(input) {
             const file = input.files[0];
+            input.value = '';
             if (!file) return;
             const reader = new FileReader();
             reader.onload = e => {
-                try {
-                    const backup = JSON.parse(e.target.result);
-                    const keys = ['gym_data', 'gym_logs', 'gym_config', 'gym_routine_structure_v7'];
-                    const importKeys = ['gym_data', 'gym_logs', 'gym_config', 'gym_routine_structure_v8'];
-                    importKeys.forEach(k => { if (backup[k] !== undefined) localStorage.setItem(k, JSON.stringify(backup[k])); });
+                let obj;
+                try { obj = JSON.parse(e.target.result); }
+                catch { showToast('Error: el archivo no es un JSON válido', 3500); return; }
+                const parsed = parseBackup(obj);
+                if (parsed.error) { showToast('Error: ' + parsed.error, 4000); return; }
+                const warn = parsed.warnings.length ? ` (${parsed.warnings.join('; ')})` : '';
+                confirmModal(`Se va a importar: ${parsed.parts.join(', ')}${warn}. Lo que no venga en el archivo se mantiene. Antes se descarga una copia de lo actual. ¿Seguir?`, () => {
+                    flushWorkoutSave();
+                    makeAutoBackup();
+                    if (!writeKeysAtomically(parsed.data)) {
+                        showToast('⚠ No entra en memoria: no se importó nada. Optimizá las fotos e intentá de nuevo', 6000);
+                        return;
+                    }
                     showToast('✓ Datos importados');
                     setTimeout(() => location.reload(), 1500);
-                } catch {
-                    showToast('Error: archivo no válido');
-                }
+                });
             };
             reader.readAsText(file);
-            input.value = '';
+        }
+
+        function restoreAutoBackup() {
+            const ab = readJSON('gym_autobackup', null);
+            if (!ab || !isPlainObj(ab.data)) { showToast('No hay copia previa guardada'); return; }
+            const when = new Date(ab.fecha).toLocaleString('es-AR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+            confirmModal(`¿Volver a los datos que tenías antes del último import (${when})? Lo actual se reemplaza.`, () => {
+                if (!writeKeysAtomically(ab.data)) { showToast('⚠ No se pudo restaurar: memoria llena', 5000); return; }
+                showToast('✓ Copia restaurada');
+                setTimeout(() => location.reload(), 1200);
+            });
+        }
+
+        // ── ESPACIO Y FOTOS ──
+        // localStorage tiene ~5 millones de caracteres por sitio en Chrome/Android.
+        const STORAGE_LIMIT_CHARS = 5 * 1024 * 1024;
+        function storageUsage() {
+            let total = 0, photos = 0, photoChars = 0;
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                total += k.length + (localStorage.getItem(k) || '').length;
+            }
+            Object.values(getExData()).forEach(sd => {
+                if (sd && typeof sd.img === 'string' && sd.img.startsWith('data:')) { photos++; photoChars += sd.img.length; }
+            });
+            const cfg = getConfig();
+            const bgChars = (cfg.logo || '').length + (cfg.appIcon || '').length;
+            return { total, photos, photoChars, bgChars };
+        }
+
+        function renderStorageInfo() {
+            const el = document.getElementById('storage-info');
+            if (!el) return;
+            const u = storageUsage();
+            const mb = c => (c / 1024 / 1024).toFixed(1).replace('.', ',');
+            const pct = Math.min(100, Math.round(u.total / STORAGE_LIMIT_CHARS * 100));
+            el.innerHTML = `
+                <div class="storage-bar"><div class="storage-bar-fill${pct > 80 ? ' warn' : ''}" style="width:${pct}%"></div></div>
+                <div class="storage-text">${mb(u.total)} MB de ~5 MB usados (${pct}%) · ${u.photos} foto${u.photos === 1 ? '' : 's'} (${mb(u.photoChars)} MB)${u.bgChars > 50000 ? ` · fondo/ícono ${mb(u.bgChars)} MB` : ''}</div>`;
+            const restoreBtn = document.getElementById('restore-autobackup-btn');
+            if (restoreBtn) restoreBtn.style.display = localStorage.getItem('gym_autobackup') ? '' : 'none';
+        }
+
+        // Recomprime una imagen data: a un tamaño máximo; devuelve el original si no achica.
+        function recompressDataUrl(src, maxSize, quality) {
+            return new Promise(resolve => {
+                const img = new Image();
+                img.onload = () => {
+                    let w = img.width, h = img.height;
+                    const scale = Math.min(1, maxSize / Math.max(w, h));
+                    w = Math.round(w * scale); h = Math.round(h * scale);
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w; canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+                    ctx.drawImage(img, 0, 0, w, h);
+                    const out = canvas.toDataURL('image/jpeg', quality);
+                    resolve(out.length < src.length ? out : src);
+                };
+                img.onerror = () => resolve(src);
+                img.src = src;
+            });
+        }
+
+        // Tamaño de las fotos de referencia: se ven bien en el celular y ocupan ~5 veces menos
+        const PHOTO_MAX = 800, PHOTO_Q = 0.8;
+
+        async function optimizePhotos() {
+            const before = storageUsage().total;
+            const data = getExData();
+            let n = 0;
+            for (const sd of Object.values(data)) {
+                if (sd && typeof sd.img === 'string' && sd.img.startsWith('data:') && sd.img.length > 120000) {
+                    const out = await recompressDataUrl(sd.img, PHOTO_MAX, PHOTO_Q);
+                    if (out !== sd.img) { sd.img = out; n++; }
+                }
+            }
+            if (n) saveExData(data);
+            const cfg = getConfig();
+            let cfgChanged = false;
+            if (cfg.logo && cfg.logo.startsWith('data:') && cfg.logo.length > 400000) {
+                const out = await recompressDataUrl(cfg.logo, 1440, 0.82);
+                if (out !== cfg.logo) { cfg.logo = out; cfgChanged = true; n++; }
+            }
+            if (cfgChanged) saveConfig(cfg);
+            const saved = before - storageUsage().total;
+            renderStorageInfo();
+            showToast(n ? `✓ ${n} imagen${n === 1 ? '' : 'es'} optimizada${n === 1 ? '' : 's'} (−${(saved / 1024 / 1024).toFixed(1).replace('.', ',')} MB)` : 'Las fotos ya están optimizadas', 3500);
         }
 
         // --- IMAGE ---
@@ -3060,16 +3317,19 @@ ${rows}
                 img.onload = () => {
                     const canvas = document.createElement('canvas');
                     const ctx = canvas.getContext('2d');
-                    const MAX = 1000; let w = img.width, h = img.height;
-                    if (w > MAX) { h *= MAX/w; w = MAX; }
+                    // Lado mayor a PHOTO_MAX (también fotos verticales)
+                    let w = img.width, h = img.height;
+                    const scale = Math.min(1, PHOTO_MAX / Math.max(w, h));
+                    w = Math.round(w * scale); h = Math.round(h * scale);
                     canvas.width = w; canvas.height = h;
                     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
                     ctx.drawImage(img, 0, 0, w, h);
-                    const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+                    const dataUrl = canvas.toDataURL('image/jpeg', PHOTO_Q);
                     const allData = getExData();
                     if (!allData[exerciseName]) allData[exerciseName] = {};
                     allData[exerciseName].img = dataUrl;
-                    saveExData(allData);
+                    if (!saveExData(allData)) return; // memoria llena: ya se avisó
+                    showToast('✓ Foto guardada');
                     const safeId = exerciseName.replace(/[^a-zA-Z0-9]/g,'_');
                     const wrap = document.getElementById('photo-wrap-' + safeId);
                     if (wrap) wrap.innerHTML = `
@@ -3337,16 +3597,16 @@ ${rows}
             if (!day) return;
             const logs = getLogs();
             delete logs[day.dia];
-            localStorage.setItem('gym_logs', JSON.stringify(logs));
+            saveLogs(logs);
             // Reset completed circles for every exercise in this day
-            const data = JSON.parse(localStorage.getItem('gym_data') || '{}');
+            const data = getExData();
             let changed = false;
             (day.ejercicios || []).forEach(ex => {
                 if (ex.titulo) return; // skip group headers
                 const sd = data[ex.n];
                 if (sd && (sd.completedDia === undefined || sd.completedDia === day.dia)) { sd.completed = 0; changed = true; }
             });
-            if (changed) localStorage.setItem('gym_data', JSON.stringify(data));
+            if (changed) saveExData(data);
             renderDashboard();
             showToast('✕ Día desmarcado');
         }
@@ -3421,7 +3681,7 @@ ${rows}
             const timestamp = `${y}-${m}-${d}T12:00`;
             const logs = getLogs();
             logs[routineData[_dayActionIdx].dia] = timestamp;
-            localStorage.setItem('gym_logs', JSON.stringify(logs));
+            saveLogs(logs);
             closeDayActionSheet();
             showToast('✓ Día marcado como finalizado');
             renderDashboard();
@@ -3641,7 +3901,7 @@ ${rows}
                     d.dia    = newDia;
                     d.nombre = d.nombre.replace(/^Día \d+/, `Día ${newDia}`);
                 });
-                localStorage.setItem('gym_logs', JSON.stringify(newLogs));
+                saveLogs(newLogs);
 
                 // Las series marcadas siguen a su día renumerado
                 const exData = getExData();
@@ -3665,12 +3925,14 @@ ${rows}
         // (timer y completed functions movidas a bloque de nuevas funciones)
 
         // --- AUTO-SAVE ---
-        function showToast(msg) {
+        function showToast(msg, ms = 2000) {
             const toast = document.getElementById('autosave-toast');
+            if (!toast) return;
             toast.textContent = msg || '✓ Guardado';
+            toast.classList.toggle('long', toast.textContent.length > 34);
             toast.classList.add('show');
             clearTimeout(toast._t);
-            toast._t = setTimeout(() => { toast.classList.remove('show'); }, 2000);
+            toast._t = setTimeout(() => { toast.classList.remove('show'); }, ms);
         }
 
         function scheduleAutoSave() {
@@ -3821,7 +4083,7 @@ ${rows}
             const timestamp = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}T${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
             const logs = getLogs();
             logs[routineData[currentDayIdx].dia] = timestamp;
-            localStorage.setItem('gym_logs', JSON.stringify(logs));
+            saveLogs(logs);
             saveCurrentWorkoutState();
             const btn = document.getElementById('finish-day-btn');
             if (btn) { btn.textContent = '✓ ¡Día guardado!'; btn.classList.add('saved'); btn.disabled = true; }
@@ -5136,7 +5398,7 @@ ${rows}
                 if (sd && sd.completedDia !== undefined && diaMap[sd.completedDia] !== undefined) sd.completedDia = diaMap[sd.completedDia];
             });
             saveExData(exData);
-            localStorage.setItem('gym_logs', JSON.stringify(newLogs));
+            saveLogs(newLogs);
             saveRoutineStructure();
             renderDashboard();
         }
@@ -5324,7 +5586,13 @@ ${rows}
 
         // Defer init so the splash zoom animation gets a clean first frame
         setTimeout(() => {
-            loadRoutine();
+            try { loadRoutine(); }
+            catch (e) {
+                // Nunca pantalla en blanco: se muestra la rutina base sin guardarla encima de nada
+                console.error('Error cargando la rutina', e);
+                routineData = JSON.parse(JSON.stringify(defaultRoutine));
+                setTimeout(() => showToast('⚠ No se pudo leer la rutina guardada. Importá un backup', 6000), 1500);
+            }
             const config = getConfig();
             // Match splash icon to user's custom icon if set
             if (config.appIcon) {
