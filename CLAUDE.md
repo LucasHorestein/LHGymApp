@@ -40,6 +40,8 @@ PWA personal para seguir rutinas de gimnasio (días, grupos musculares, ejercici
 
 ## Comportamiento clave
 - **Días**: alta, edición, borrado y orden con drag&drop. La numeración se recalcula al borrar. Press&hold en un día: editar, marcar como finalizado eligiendo la fecha, desmarcar (desmarca también todas las series). El ✓ no vence (decisión del usuario).
+- **Inicio**: el día que toca (siguiente al último finalizado) se resalta con "▶ Te toca hoy / Próximo"; los finalizados muestran fecha y "hace N días".
+- **Dentro del día**: barra de progreso arriba ("N de M ejercicios"), card compacta (handle + A+B | nombre | 🕐 + ···) con la franja "Anterior" bajo el nombre, y el descanso entre ejercicios como píldora.
 - **Finalizar día**: botón siempre visible al final de la lista del día (reemplazó al flotante que pedía 5 ejercicios). Guarda la sesión en el historial.
 - **Aviso de cambio de rutina**: banner en el inicio cada N semanas (Ajustes: No/6/8/10/12, default 8) con "Ya la cambié" / "En 1 semana". Importar una rutina con otros ejercicios reinicia el conteo.
 - **Ejercicios / grupos musculares**: ABM y reordenamiento con press&hold + drag, con auto-scroll en los bordes.
