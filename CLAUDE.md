@@ -5,14 +5,16 @@ PWA personal para seguir rutinas de gimnasio (días, grupos musculares, ejercici
 ## Stack y estructura
 - Sin build ni dependencias: HTML + CSS + JS vanilla.
 - `index.html`: toda la app (~5100 líneas). CSS en el `<style>` principal y JS en el `<script>` principal, al final del archivo.
-- `sw.js`: service worker cache-first. **Cada cambio que se publique requiere subir `CACHE` (`gym-vNN`)**, si no, el celular sigue mostrando la versión vieja. Cuando el usuario dice "no veo el cambio", casi siempre es esto.
+- `sw.js`: service worker con rutas relativas (la app vive en `/LHGymApp/`). La página se pide primero a la red (3 s de límite, si no, caché) y el resto es cache-first. **Igual subir `CACHE` (`gym-vNN`) en cada publicación** para refrescar los assets. Cuando el usuario dice "no veo el cambio", revisar esto primero.
 - `manifest.json`, `icon.png`, `pelota.png`: assets de la PWA (el ícono/logo es la pelota).
 - `mockup_*.html`, `preview_dashboard.html`, `sound_preview.html`: maquetas o pruebas sueltas, no forman parte de la app.
 
 ## Datos (localStorage)
 - `gym_routine_structure_v8`: estructura de la rutina (con migraciones desde v3 a v7 en el arranque). Formato: lista de días `{dia, nombre, musculos, ejercicios: [{titulo} | {n, s, ...}]}`; los `{titulo}` son separadores de grupo muscular.
-- `gym_data`: datos por ejercicio (peso, etc.). `gym_logs`: historial de entrenamientos. `gym_config`: ajustes (tema, acento, sonido del timer, etc.). `gym_timer`: estado del timer.
-- Hay export/import de backup en JSON (`gym_backup_YYYY-MM-DD.json`). El usuario a veces importa rutinas en JSON hechas a mano. Si se cambia el formato de datos, hay que mantener la compatibilidad o agregar una migración. **Nunca perder datos del usuario.**
+- `gym_data`: datos actuales por **nombre** de ejercicio (peso, reps, fallo, A+B, foto, `timerTime`, `completed` + `completedDia` = día donde se marcaron las series). `gym_logs`: último día finalizado por número de día. `gym_config`: ajustes (tema, acento, sonido del timer, `rotacion` = aviso de cambio de rutina). `gym_timer`: timer corriendo (incluye `dayIdx` para reabrir el día si el sistema cierra la app).
+- `gym_history`: una entrada por día finalizado (`{id, fecha, dia, dayName, ejercicios:[...]}`, sin fotos). Alimenta Ajustes > Historial, el "Anterior / 🏆 récord" de cada card y el gráfico de progreso.
+- Hay export/import de backup en JSON (`gym_backup_YYYY-MM-DD.json`, incluye el historial). El usuario a veces importa rutinas en JSON hechas a mano (también se acepta una rutina suelta como array): `normalizeRoutine` las valida/repara y antes de importar se descarga una copia (`gym_autobackup` para restaurar desde Ajustes). Si se cambia el formato de datos, hay que mantener la compatibilidad o agregar una migración. **Nunca perder datos del usuario.** Leer/escribir siempre con `readJSON`/`writeJSON` (avisan si la memoria se llena).
+- Fotos de referencia: base64 en `gym_data` a 800 px. Ajustes muestra el espacio usado (~5 MB) y tiene "Optimizar fotos".
 
 ## Correr y desplegar
 - Local: `python -m http.server 8082` (configurado en `.claude/launch.json` como `LHGymApp`).
@@ -37,11 +39,13 @@ PWA personal para seguir rutinas de gimnasio (días, grupos musculares, ejercici
 - Press&hold sin selección de texto del navegador.
 
 ## Comportamiento clave
-- **Días**: alta, edición, borrado y orden con drag&drop. La numeración se recalcula al borrar. Press&hold en un día: editar, marcar como finalizado eligiendo la fecha, desmarcar (desmarca también todas las series).
+- **Días**: alta, edición, borrado y orden con drag&drop. La numeración se recalcula al borrar. Press&hold en un día: editar, marcar como finalizado eligiendo la fecha, desmarcar (desmarca también todas las series). El ✓ no vence (decisión del usuario).
+- **Finalizar día**: botón siempre visible al final de la lista del día (reemplazó al flotante que pedía 5 ejercicios). Guarda la sesión en el historial.
+- **Aviso de cambio de rutina**: banner en el inicio cada N semanas (Ajustes: No/6/8/10/12, default 8) con "Ya la cambié" / "En 1 semana". Importar una rutina con otros ejercicios reinicia el conteo.
 - **Ejercicios / grupos musculares**: ABM y reordenamiento con press&hold + drag, con auto-scroll en los bordes.
 - **Autoguardado**: los cambios dentro de un día se guardan al salir aunque no se toque "Guardar día".
 - **Superserie A+B**: Fallo A, Fallo B o ambos, independientes. Con fallo, el campo de reps es un input normal (sin "F"). Sin fallo, solo checks de series.
-- **Timer del ejercicio**: se elige el tiempo en un popup (presets + min/seg manuales con teclado numérico). Arranca solo al marcar una serie y se detiene al terminar, sin repetirse. Se puede ocultar con la X. **No avanza a la siguiente card.**
+- **Timer del ejercicio**: se elige el tiempo en un popup (presets + min/seg manuales con teclado numérico). Arranca solo al marcar una serie (si el ejercicio tiene tiempo configurado; reinicia en cada serie) y se detiene al completar el ejercicio, sin repetirse. Se puede ocultar con la X (no vuelve a arrancar solo en esa sesión). **No avanza a la siguiente card.** Hay un solo timer activo a la vez (`stopActiveTimer` antes de arrancar otro).
 - **Timer de descanso entre ejercicios** (separador, normalmente 3 min): tiene play/reset visibles. Al completar la última serie, la pantalla hace scroll para mostrar el separador y la próxima card (si es el último ejercicio, no hace scroll).
 - Los timers se calculan con `Date.now()` para que sigan bien con el teléfono bloqueado.
 - El sonido de fin del timer es una campana de boxeo / estilo Rocky (Web Audio) y se puede activar o desactivar en Ajustes.
