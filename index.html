@@ -411,19 +411,23 @@
             background: repeating-linear-gradient(135deg, transparent, transparent 4px, rgba(0,0,0,0.07) 4px, rgba(0,0,0,0.07) 5px);
         }
         .day-badge .num { font-size: 1.8rem; font-weight: 900; color: #fff; line-height: 1; position: relative; }
-        .day-badge .lbl { font-size: 0.55rem; font-weight: 700; color: rgba(255,255,255,0.75); letter-spacing: 1.5px; text-transform: uppercase; position: relative; }
+        .day-badge .lbl { font-size: 0.62rem; font-weight: 700; color: rgba(255,255,255,0.8); letter-spacing: 0.5px; position: relative; }
 
         .card-text { flex: 1; min-width: 0; text-align: center; display: flex; flex-direction: column; align-items: center; }
         .day-title { font-size: 1.12rem; font-weight: 800; letter-spacing: 0.5px; color: var(--text); margin-bottom: 8px; white-space: normal; word-break: break-word; line-height: 1.3; }
         .muscles { font-size: 0.73rem; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .last-log {
             display: inline-block; margin-top: 9px;
-            font-size: 0.68rem; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase;
+            font-size: 0.72rem; font-weight: 700; letter-spacing: 0.2px;
             padding: 4px 11px; border-radius: 99px;
             background: rgba(232,114,42,0.15); color: var(--accent);
             border: 1px solid rgba(232,114,42,0.25);
         }
         .last-log.pending { background: rgba(255,255,255,0.05); color: var(--muted); border-color: rgba(255,255,255,0.08); }
+        /* Día sugerido */
+        .card.next-day { border: 2px solid var(--accent) !important; box-shadow: 0 0 18px rgba(var(--accent-rgb),0.28); }
+        .last-log.next { margin-top: 2px; background: rgba(var(--accent-rgb),0.2); border-color: rgba(var(--accent-rgb),0.45); font-weight: 800; }
+        .next-sub { margin-top: 4px; font-size: 0.68rem; color: var(--muted); }
 
         .arrow {
             width: 28px; height: 28px; border-radius: 50%;
@@ -702,6 +706,18 @@
         /* ── PROGRESO EN LA CARD ── */
         .mini-history.has-prog { color: var(--muted); font-size: 0.74rem; line-height: 1.5; }
         .mini-history[onclick] { cursor: pointer; }
+        /* Card compacta: A+B y timer en la fila del nombre (uno de cada lado, el nombre queda centrado) */
+        .ex-row-1.ex-head { padding: 10px 8px 6px; gap: 6px; }
+        .ex-head-side { flex: 0 0 72px; display: flex; align-items: center; gap: 4px; }
+        .ex-head-side.right { justify-content: flex-end; }
+        .ex-head .ctrl-btn { width: 36px; height: 34px; font-size: 0.78rem; font-weight: 800; border-radius: 9px; }
+        .ex-head .drag-handle { width: 26px; flex-shrink: 0; }
+        .ex-head .ex-options-btn { flex-shrink: 0; }
+        .mini-history.prev-strip {
+            margin: 0 12px 2px; padding: 7px 10px; border-radius: 12px; text-align: center;
+            background: rgba(var(--accent-rgb),0.08);
+        }
+        .exercise-card .stats-row:first-child .stat-cell { padding-top: 8px; }
         .pr-chip {
             display: inline-block; padding: 1px 8px; border-radius: 99px; margin-left: 2px;
             background: rgba(var(--accent-rgb),0.14); color: var(--text) !important;
@@ -1041,6 +1057,21 @@
         .rest-sep-btn:active { opacity: 0.7; }
         [data-theme="light"] .rest-sep-btn { background: rgba(0,0,0,0.04); border-color: rgba(0,0,0,0.12); }
         .rest-sel-label { color: var(--accent); font-weight: 800; }
+        /* Descanso entre ejercicios: píldora */
+        .rest-pill { display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 14px; border-radius: 99px;
+            background: var(--surface); border: 1px solid var(--border); transition: border-color 0.2s, box-shadow 0.2s; }
+        .rest-pill-lbl { font-size: 0.7rem; color: var(--muted); font-weight: 600; }
+        .rest-pill .timer-display { min-width: 56px; font-size: 1.15rem; letter-spacing: 1px; cursor: pointer; }
+        .rest-pill .timer-action-btn { width: 32px; height: 32px; }
+        .rest-pill.running { border-color: var(--accent); box-shadow: 0 0 14px rgba(var(--accent-rgb),0.25); }
+        .rest-pill.running .rest-play { background: var(--accent); color: #fff; border-color: var(--accent); }
+        /* Progreso del día */
+        .day-progress { padding: 2px 4px 4px; }
+        .dp-head { display: flex; justify-content: space-between; gap: 10px; font-size: 0.76rem; color: var(--muted); margin-bottom: 6px; }
+        .dp-name { font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #dp-count { white-space: nowrap; }
+        .dp-bar { height: 5px; border-radius: 99px; background: rgba(var(--accent-rgb),0.14); overflow: hidden; }
+        .dp-bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width 0.3s ease; }
         .rest-separator .card-timer-row { border-top: none; background: none; padding: 4px 8px 6px; }
         /* Timer modal manual input */
         .timer-modal-manual { display: flex; gap: 8px; margin-top: 14px; align-items: center; justify-content: center; }
@@ -2456,15 +2487,33 @@
             container.innerHTML = '';
             container.classList.remove('has-banner');
             const logs = getLogs();
+            const todayIso = localIsoDate();
 
+            // Día sugerido: el que sigue al último finalizado (o el primero si no hay ninguno)
+            let lastIdx = -1, lastTs = '';
+            routineData.forEach((d, i) => {
+                const ts = logs[d.dia];
+                if (ts && /^\d{4}-\d{2}-\d{2}/.test(ts) && ts > lastTs) { lastTs = ts; lastIdx = i; }
+            });
+            const nextIdx = routineData.length ? (lastIdx + 1) % routineData.length : -1;
+            const trainedToday = lastTs.slice(0, 10) === todayIso;
+            const relDays = ts => {
+                if (!/^\d{4}-\d{2}-\d{2}/.test(ts || '')) return '';
+                const n = daysBetween(ts.slice(0, 10), todayIso);
+                return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días`;
+            };
 
             routineData.forEach((day, index) => {
                 const card = document.createElement('div');
                 const rawTs = logs[day.dia];
                 const isDone = isWithin7Days(rawTs);
+                const isNext = index === nextIdx;
                 const classes = ['card'];
                 if (index < 4) classes.push('primary');
+                if (isNext) classes.push('next-day');
                 card.className = classes.join(' ');
+                const rel = relDays(rawTs);
+                const shortDate = rawTs && /^\d{4}-\d{2}-\d{2}/.test(rawTs) ? isoShort(rawTs) : formatLogDate(rawTs);
 
                 const displayTs = formatLogForDisplay(rawTs);
                 const muscleChips = (day.musculos || '').split(',')
@@ -2478,8 +2527,10 @@
                     </div>
                     <div class="card-text">
                         <div class="day-title">${day.nombre.replace(/^Día \d+ – /, '')}</div>
-                        ${isDone ? `<div class="done-overlay">
-                            <span class="done-badge">✓ ${formatLogDate(rawTs)}</span>
+                        ${isNext ? `<span class="last-log next">▶ ${trainedToday ? 'Próximo' : 'Te toca hoy'}</span>
+                            ${rawTs ? `<span class="next-sub">Último: ${rel || shortDate}</span>` : ''}`
+                        : isDone ? `<div class="done-overlay">
+                            <span class="done-badge">✓ ${shortDate}${rel ? ' · ' + rel : ''}</span>
                         </div>` : `<span class="last-log ${rawTs ? '' : 'pending'}">
                             ${rawTs ? '✓ ' + displayTs : 'Sin registros'}
                         </span>`}
@@ -2707,19 +2758,18 @@
             el._exData = item;
 
             el.innerHTML = `
-                <div class="ex-row-1">
-                    <span class="drag-handle">⠿</span>
+                <div class="ex-row-1 ex-head">
+                    <div class="ex-head-side left">
+                        <span class="drag-handle">⠿</span>
+                        <button class="ctrl-btn combo-btn${defCombined ? ' active' : ''}" title="Ejercicio combinado (A+B)" onclick="toggleCombined(this)">A+B</button>
+                    </div>
                     <span class="ex-name">${escHtml(item.n)}${hasDot ? '<span class="notes-dot"></span>' : ''}</span>
-                    <div class="ex-row-1-right">
+                    <div class="ex-head-side right">
+                        <div class="card-clock-wrap"><button class="ctrl-btn" id="clock-btn-${safeId}" title="Timer de descanso" onclick="openClockPopover(this,'${safeName}')">🕐</button></div>
                         <button class="ex-options-btn" title="Opciones" onclick="openExOptions('${safeName}','${safeId}',${currentDayIdx},${exIdx})">···</button>
                     </div>
                 </div>
-                <div class="ex-row-2">
-                    <div class="ex-controls">
-                        <button class="ctrl-btn combo-btn${defCombined ? ' active' : ''}" title="Ejercicio combinado (A+B)" onclick="toggleCombined(this)">A+B</button>
-                        <div class="card-clock-wrap"><button class="ctrl-btn" id="clock-btn-${safeId}" title="Timer de descanso" onclick="openClockPopover(this,'${safeName}')">🕐</button></div>
-                    </div>
-                </div>
+                ${hasProg ? `<div class="mini-history has-prog prev-strip"${prog.count ? ` onclick="openExerciseHistory('${safeName}')" title="Ver progreso"` : ''}>${historyLabel} <span class="prog-link">📈</span></div>` : ''}
                 <div class="stats-wrap">
                     ${defCombined ? `
                     <div class="stats-row">
@@ -2814,7 +2864,7 @@
                 <div class="fallo-grid" style="${(isFallo && !defCombined) ? 'display:flex' : 'display:none'}">${falloRowsHtml}</div>
                 <div class="combo-grid" style="${defCombined && (defFalloA || defFalloB) ? 'display:flex' : 'display:none'}">${comboRowsHtml}</div>
                 ${checksHtml}
-                <div class="mini-history${hasProg ? ' has-prog' : ''}"${prog.count ? ` onclick="openExerciseHistory('${safeName}')" title="Ver progreso"` : ''}>${historyLabel}${prog.count ? ' <span class="prog-link">📈</span>' : ''}</div>
+                ${hasProg ? '' : `<div class="mini-history"${prog.count ? ` onclick="openExerciseHistory('${safeName}')" title="Ver progreso"` : ''}>${historyLabel}${prog.count ? ' <span class="prog-link">📈</span>' : ''}</div>`}
                 ${defImg ? `<div class="photo-wrap-row">${photoSection}</div>` : photoSection}
                 ${notesSection}
                 ${linkSection}
@@ -2837,7 +2887,13 @@
 
             const exerciseCount = dayData.ejercicios.filter(e => !e.titulo).length;
 
-            // C1: no workout-day-header
+            // Progreso del día: "2 de 6 ejercicios" con barra fina
+            const prog = document.createElement('div');
+            prog.className = 'day-progress';
+            prog.innerHTML = `
+                <div class="dp-head"><span class="dp-name">${escHtml(dayData.nombre.replace(/^Día \d+ – /, ''))}</span><span id="dp-count"></span></div>
+                <div class="dp-bar"><i id="dp-fill"></i></div>`;
+            container.appendChild(prog);
 
             // Search bar if > 15 exercises
             if (exerciseCount > 15) {
@@ -2930,7 +2986,7 @@
                     const disp = document.getElementById('tdisp-' + safeId);
                     if (disp) disp.textContent = fmtTimer(activeTimer.seconds);
                     const pb = document.getElementById('tpause-' + safeId);
-                    if (pb) pb.textContent = activeTimer.running ? '⏸' : '▶';
+                    if (pb) setPlayBtn(pb, activeTimer.running);
                 }
             }
             // C2: no workout timer
@@ -4804,6 +4860,14 @@ ${rows}
             catch(e) { clearTimerState(); return null; }
         }
 
+        // Ícono play/pausa; en el descanso entre ejercicios también resalta la píldora mientras corre
+        function setPlayBtn(btn, playing) {
+            if (!btn) return;
+            btn.textContent = playing ? '⏸' : '▶';
+            const pill = btn.closest('.rest-pill');
+            if (pill) pill.classList.toggle('running', !!playing);
+        }
+
         // Detiene el timer activo (sea cual sea) y deja su display en reposo.
         function stopActiveTimer() {
             if (!activeTimer) return;
@@ -4816,7 +4880,7 @@ ${rows}
             const disp = document.getElementById('tdisp-' + safeId);
             if (disp) disp.textContent = fmtTimer(t.mode === 'timer' ? (t.configured || 0) : 0);
             const pb = document.getElementById('tpause-' + safeId);
-            if (pb) pb.textContent = '▶';
+            if (pb) setPlayBtn(pb, false);
         }
 
         // Muestra la fila del timer de un ejercicio (no aplica a los descansos entre ejercicios)
@@ -4860,7 +4924,7 @@ ${rows}
             }
             if (disp) disp.textContent = fmtTimer(t.configured);
             const pb = document.getElementById('tpause-' + safeId);
-            if (pb) pb.textContent = '▶';
+            if (pb) setPlayBtn(pb, false);
         }
 
         function startTimerInterval() {
@@ -4892,7 +4956,7 @@ ${rows}
             const disp = document.getElementById('tdisp-' + safeId);
             if (disp) disp.textContent = fmtTimer(activeTimer.seconds);
             const pb = document.getElementById('tpause-' + safeId);
-            if (pb) pb.textContent = '⏸';
+            if (pb) setPlayBtn(pb, true);
             startTimerInterval();
             return true;
         }
@@ -4978,9 +5042,10 @@ ${rows}
             sep.className = 'rest-separator';
             sep.innerHTML = '<div class="rest-sep-row">'
                 + '<div class="rest-sep-line"></div>'
-                + '<div class="timer-main-row" style="gap:8px">'
-                + '<span class="rest-sel-label timer-display" id="tdisp-' + safeId + '" onclick="openTimerModal(\'' + name + '\')" style="cursor:pointer;min-width:54px;text-align:center">' + fmtTimer(configured) + '</span>'
-                + '<button class="timer-action-btn" id="tpause-' + safeId + '" onclick="toggleRestTimer(this,\'' + name + '\')">▶</button>'
+                + '<div class="rest-pill">'
+                + '<small class="rest-pill-lbl">Descanso</small>'
+                + '<span class="rest-sel-label timer-display" id="tdisp-' + safeId + '" onclick="openTimerModal(\'' + name + '\')">' + fmtTimer(configured) + '</span>'
+                + '<button class="timer-action-btn rest-play" id="tpause-' + safeId + '" onclick="toggleRestTimer(this,\'' + name + '\')">▶</button>'
                 + '<button class="timer-action-btn" onclick="resetRestTimer(\'' + name + '\')">↻</button>'
                 + '</div>'
                 + '<div class="rest-sep-line"></div>'
@@ -5011,7 +5076,7 @@ ${rows}
             const disp = document.getElementById('tdisp-' + safeId);
             const pb = document.getElementById('tpause-' + safeId);
             if (disp) disp.textContent = fmtTimer(seconds);
-            if (pb) pb.textContent = '▶';
+            if (pb) setPlayBtn(pb, false);
             clearTimerState();
         }
 
@@ -5167,10 +5232,10 @@ ${rows}
                 clearInterval(activeTimer.interval);
                 activeTimer.interval = null; activeTimer.running = false;
                 clearTimerState();
-                btn.textContent = '▶';
+                setPlayBtn(btn, false);
             } else {
                 activeTimer.running = true; activeTimer.everStarted = true;
-                btn.textContent = '⏸';
+                setPlayBtn(btn, true);
                 // Anchor real-clock start
                 activeTimer.startTime    = Date.now();
                 activeTimer.startSeconds = activeTimer.seconds;
@@ -5211,7 +5276,7 @@ ${rows}
             }
             const resetTo = (activeTimer?.name === name && activeTimer?.mode === 'timer') ? (activeTimer.configured || 0) : 0;
             if (disp) disp.textContent = fmtTimer(resetTo);
-            if (pauseBtn) pauseBtn.textContent = '▶';
+            if (pauseBtn) setPlayBtn(pauseBtn, false);
         }
 
         function hideCardTimer(name) {
@@ -5287,6 +5352,11 @@ ${rows}
                 if (s > 0 && (completedSets[n] || 0) >= s) done++;
             });
             // (el botón flotante ya no se usa: "Finalizar día" está siempre al final)
+            const total = cards.length;
+            const cnt = document.getElementById('dp-count');
+            const fill = document.getElementById('dp-fill');
+            if (cnt) cnt.textContent = `${done} de ${total} ejercicio${total === 1 ? '' : 's'}`;
+            if (fill) fill.style.width = total ? `${Math.round(done / total * 100)}%` : '0%';
         }
 
         // --- F3: FALLO TOGGLE ---

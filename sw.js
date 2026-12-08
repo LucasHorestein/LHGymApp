@@ -1,5 +1,5 @@
 // Subir CACHE en cada publicación para forzar la actualización de los assets.
-const CACHE = 'gym-v47';
+const CACHE = 'gym-v48';
 // Rutas relativas al scope del SW (en GitHub Pages: /LHGymApp/)
 const ASSETS = ['./', 'index.html', 'manifest.json', 'icon.png', 'pelota.png'];
 const INDEX_URL = new URL('index.html', self.registration.scope).href;
