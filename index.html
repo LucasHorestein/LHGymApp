@@ -774,6 +774,25 @@
         .exh-nochart { font-size: 0.78rem; color: var(--muted); text-align: center; margin: 6px 0 10px; }
         .exh-list { margin-top: 4px; }
 
+        /* ── AVISO DE CAMBIO DE RUTINA ── */
+        .rotation-banner {
+            background: var(--surface); border: 1.5px solid var(--accent); border-radius: 14px;
+            padding: 10px 12px; display: flex; align-items: center; gap: 10px; flex-shrink: 0 !important;
+        }
+        .rot-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; }
+        .rot-text b { color: var(--text); font-size: 0.86rem; }
+        .rot-text span { color: var(--muted); font-size: 0.74rem; }
+        .rot-actions { display: flex; flex-direction: column; gap: 5px; }
+        .rot-btn { padding: 6px 10px; border-radius: 9px; font-weight: 700; font-size: 0.74rem; white-space: nowrap;
+            cursor: pointer; background: transparent; color: var(--text); border: 1px solid var(--border); }
+        #dashboard-view.active.has-banner { overflow-y: auto !important; touch-action: pan-y !important; }
+        #dashboard-view.active.has-banner > .card { flex-shrink: 0 !important; }
+        .rot-btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+        .rot-chips { display: flex; gap: 6px; margin-bottom: 8px; }
+        .rot-chip { flex: 1; padding: 9px 0; border-radius: 10px; font-weight: 700; font-size: 0.8rem; cursor: pointer;
+            background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+        .rot-chip.selected { border: 2px solid var(--accent); color: var(--text); }
+
         /* ── FINALIZAR DÍA (al final de la lista, siempre visible) ── */
         .finish-day-wrap { margin: 18px 0 34px; text-align: center; }
         .finish-day-btn {
@@ -1653,6 +1672,13 @@
                 <button class="add-ex-btn" style="width:100%; margin-top:10px;" onclick="openHistory()">📅 Historial de entrenamientos</button>
             </div>
 
+            <!-- Aviso de cambio de rutina -->
+            <div style="margin-bottom:22px; border-bottom:1px solid var(--border); padding-bottom:20px;">
+                <h3 style="color:var(--text); margin-bottom:8px; font-size:0.85rem; letter-spacing:1px; text-align:left;">Aviso De Cambio De Rutina</h3>
+                <p style="margin-bottom:12px; font-size:0.82rem; color:var(--muted); text-align:left;">Cada cuánto te aviso que toca rotar los ejercicios.</p>
+                <div id="rotation-settings"></div>
+            </div>
+
             <!-- Logo de la app (header + ícono) -->
             <h3 style="color:var(--text); margin-bottom:10px; font-size:0.85rem; letter-spacing:1px; text-align:left;">Logo e Ícono</h3>
             <p style="margin-bottom:12px; font-size:0.82rem; color:var(--muted); text-align:left;">Reemplaza el logo del header y el ícono de la app.</p>
@@ -2428,6 +2454,7 @@
         function renderDashboard() {
             const container = document.getElementById('dashboard-view');
             container.innerHTML = '';
+            container.classList.remove('has-banner');
             const logs = getLogs();
 
 
@@ -2466,6 +2493,7 @@
                 container.appendChild(card);
             });
 
+            try { renderRotationBanner(container); } catch (e) { console.error('Aviso de rutina', e); }
         }
 
         // --- WORKOUT ---
@@ -2947,6 +2975,7 @@
             // Build color swatches
             buildColorSwatches(config.accentColor || '#e8722a');
             renderStorageInfo();
+            renderRotationSettings();
         }
 
         // --- ROUTINE SNAPSHOT ---
@@ -3318,12 +3347,20 @@ ${rows}
                 const warn = parsed.warnings.length ? ` (${parsed.warnings.join('; ')})` : '';
                 confirmModal(`Se va a importar: ${parsed.parts.join(', ')}${warn}. Lo que no venga en el archivo se mantiene. Antes se descarga una copia de lo actual. ¿Seguir?`, () => {
                     flushWorkoutSave();
+                    // ¿Es una rutina con otros ejercicios? Entonces arranca el conteo del aviso de cambio
+                    const exNames = r => (r || []).flatMap(d => d.ejercicios.filter(e => e.n).map(e => e.n)).sort().join('|');
+                    const newRoutine = parsed.data.gym_routine_structure_v8 && exNames(parsed.data.gym_routine_structure_v8) !== exNames(routineData);
                     makeAutoBackup();
                     if (!writeKeysAtomically(parsed.data)) {
                         showToast('⚠ No entra en memoria: no se importó nada. Optimizá las fotos e intentá de nuevo', 6000);
                         return;
                     }
-                    showToast('✓ Datos importados');
+                    if (newRoutine) {
+                        const rot = getRotation();
+                        rot.desde = localIsoDate(); rot.posponerHasta = null;
+                        saveRotation(rot);
+                    }
+                    showToast(newRoutine ? '✓ Rutina nueva importada' : '✓ Datos importados');
                     setTimeout(() => location.reload(), 1500);
                 });
             };
@@ -3765,6 +3802,101 @@ ${rows}
             tip.classList.add('show');
             clearTimeout(tip._t);
             tip._t = setTimeout(() => tip.classList.remove('show'), 2500);
+        }
+
+        // ══════════════════════════════════════════════════════════════
+        // AVISO DE CAMBIO DE RUTINA
+        // gym_config.rotacion = { semanas: 8, desde: 'YYYY-MM-DD', posponerHasta: 'YYYY-MM-DD' | null }
+        // semanas = 0 -> desactivado
+        // ══════════════════════════════════════════════════════════════
+        const ROTATION_OPTIONS = [0, 6, 8, 10, 12];
+        const localIsoDate = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        const addDaysIso = (iso, n) => { const d = new Date(iso + 'T12:00'); d.setDate(d.getDate() + n); return localIsoDate(d); };
+        const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 86400000);
+
+        function getRotation() {
+            const cfg = getConfig();
+            if (cfg.rotacion && typeof cfg.rotacion === 'object') return cfg.rotacion;
+            // Primera vez: activado cada 8 semanas, contando desde el primer
+            // entrenamiento del historial (o desde hoy si no hay)
+            const h = getHistory();
+            const desde = h.length ? String(h[0].fecha).slice(0, 10) : localIsoDate();
+            const rot = { semanas: 8, desde, posponerHasta: null };
+            cfg.rotacion = rot;
+            saveConfig(cfg);
+            return rot;
+        }
+        function saveRotation(rot) {
+            const cfg = getConfig();
+            cfg.rotacion = rot;
+            saveConfig(cfg);
+        }
+
+        function rotationStatus() {
+            const rot = getRotation();
+            const today = localIsoDate();
+            const dias = Math.max(0, daysBetween(rot.desde, today));
+            const semana = Math.floor(dias / 7) + 1;
+            const due = rot.semanas > 0 && dias >= rot.semanas * 7 &&
+                (!rot.posponerHasta || today >= rot.posponerHasta);
+            return { rot, dias, semana, due };
+        }
+
+        function renderRotationBanner(container) {
+            const st = rotationStatus();
+            if (!st.due) return;
+            const semanas = Math.floor(st.dias / 7);
+            const meses = (st.dias / 30.4).toFixed(1).replace('.', ',').replace(',0', '');
+            const el = document.createElement('div');
+            el.className = 'rotation-banner';
+            el.innerHTML = `
+                <div class="rot-text"><b>🔄 Toca cambiar la rutina</b>
+                    <span>${semanas} semanas (${meses} meses) con esta</span></div>
+                <div class="rot-actions">
+                    <button class="rot-btn primary" onclick="rotationDone()">Ya la cambié</button>
+                    <button class="rot-btn" onclick="rotationSnooze()">En 1 semana</button>
+                </div>`;
+            container.prepend(el);
+            // Con el aviso, el inicio pasa a poder scrollear para que los días no se aplasten
+            container.classList.add('has-banner');
+        }
+
+        function rotationDone() {
+            const rot = getRotation();
+            rot.desde = localIsoDate(); rot.posponerHasta = null;
+            saveRotation(rot);
+            renderDashboard();
+            renderRotationSettings();
+            showToast('✓ Rutina nueva: el conteo empieza hoy');
+        }
+        function rotationSnooze() {
+            const rot = getRotation();
+            rot.posponerHasta = addDaysIso(localIsoDate(), 7);
+            saveRotation(rot);
+            renderDashboard();
+            showToast('Te lo recuerdo en una semana');
+        }
+        function setRotationWeeks(n) {
+            const rot = getRotation();
+            rot.semanas = n; rot.posponerHasta = null;
+            saveRotation(rot);
+            renderRotationSettings();
+            showToast(n ? `✓ Aviso cada ${n} semanas` : 'Aviso de cambio de rutina desactivado');
+        }
+
+        function renderRotationSettings() {
+            const el = document.getElementById('rotation-settings');
+            if (!el) return;
+            const st = rotationStatus();
+            const chips = ROTATION_OPTIONS.map(n => `
+                <button class="rot-chip${st.rot.semanas === n ? ' selected' : ''}" onclick="setRotationWeeks(${n})">${n ? n + ' sem' : 'No'}</button>`).join('');
+            const info = st.rot.semanas
+                ? `Rutina actual desde el ${isoToDisplay(st.rot.desde)} · semana ${st.semana} de ${st.rot.semanas}`
+                : `Rutina actual desde el ${isoToDisplay(st.rot.desde)} · semana ${st.semana}`;
+            el.innerHTML = `
+                <div class="rot-chips">${chips}</div>
+                <div class="storage-text">${info}</div>
+                <button class="add-ex-btn" style="width:100%; margin-top:10px;" onclick="rotationDone()">Empecé una rutina nueva hoy</button>`;
         }
 
         // --- IMAGE ---
