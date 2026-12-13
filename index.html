@@ -410,6 +410,12 @@
             content: ''; position: absolute; inset: 0;
             background: repeating-linear-gradient(135deg, transparent, transparent 4px, rgba(0,0,0,0.07) 4px, rgba(0,0,0,0.07) 5px);
         }
+        .day-badge.blank { background: rgba(var(--accent-rgb),0.12); box-shadow: none; min-width: 44px; height: 44px; border-radius: 12px; }
+        /* Días opcionales (4 en adelante): más bajos para que entren todos */
+        .card.optional { padding-top: 10px; padding-bottom: 10px; }
+        .card.optional .day-title { font-size: 1rem; margin-bottom: 4px; }
+        .card.optional .last-log { margin-top: 4px; }
+        .day-badge.blank::before { display: none; }
         .day-badge .num { font-size: 1.8rem; font-weight: 900; color: #fff; line-height: 1; position: relative; }
         .day-badge .lbl { font-size: 0.62rem; font-weight: 700; color: rgba(255,255,255,0.8); letter-spacing: 0.5px; position: relative; }
 
@@ -801,8 +807,10 @@
         .rot-actions { display: flex; flex-direction: column; gap: 5px; }
         .rot-btn { padding: 6px 10px; border-radius: 9px; font-weight: 700; font-size: 0.74rem; white-space: nowrap;
             cursor: pointer; background: transparent; color: var(--text); border: 1px solid var(--border); }
-        #dashboard-view.active.has-banner { overflow-y: auto !important; touch-action: pan-y !important; }
-        #dashboard-view.active.has-banner > .card { flex-shrink: 0 !important; }
+        #dashboard-view.active.has-banner,
+        #dashboard-view.active.fit-scroll { overflow-y: auto !important; touch-action: pan-y !important; }
+        #dashboard-view.active.has-banner > .card,
+        #dashboard-view.active.fit-scroll > .card { flex-shrink: 0 !important; }
         .rot-btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
         .rot-chips { display: flex; gap: 6px; margin-bottom: 8px; }
         .rot-chip { flex: 1; padding: 9px 0; border-radius: 10px; font-weight: 700; font-size: 0.8rem; cursor: pointer;
@@ -1554,6 +1562,8 @@
             flex-shrink: 1 !important;
         }
         #dashboard-view.active .card { flex: unset; min-height: 0; }
+        /* El día que toca tiene un renglón más ("Último: …"): no se achica */
+        #dashboard-view.active > .card.next-day { flex-shrink: 0 !important; }
 
         /* ── SPLASH ── */
         @keyframes splashZoomIn {
@@ -2478,6 +2488,34 @@
             return '';
         }
 
+        // Días que se usan de verdad (numerados y en la rotación); el resto son opcionales
+        const MAIN_DAYS = 3;
+
+        function nowStamp() {
+            const now = new Date(), p2 = n => String(n).padStart(2, '0');
+            return `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}T${p2(now.getHours())}:${p2(now.getMinutes())}`;
+        }
+
+        // Si el día ya se finalizó en una fecha anterior, las series marcadas en esa
+        // sesión se limpian para poder hacerlo de nuevo (pesos, reps e historial quedan).
+        function clearStaleSeries(day, savedData) {
+            const lastFin = getLogs()[day.dia];
+            if (!lastFin || !/^\d{4}-\d{2}-\d{2}/.test(lastFin)) return;
+            const finDate = lastFin.slice(0, 10);
+            if (finDate >= localIsoDate()) return;
+            let changed = false;
+            (day.ejercicios || []).forEach(item => {
+                const sd = item && item.n ? savedData[item.n] : null;
+                if (!sd || !sd.completed) return;
+                if (sd.completedDia !== undefined && sd.completedDia !== day.dia) return;
+                if (sd.completedAt && sd.completedAt.slice(0, 10) > finDate) return;
+                sd.completed = 0; delete sd.completedAt;
+                delete completedSets[item.n];
+                changed = true;
+            });
+            if (changed) saveExData(savedData);
+        }
+
         function isWithin7Days(ts) {
             return !!ts;
         }
@@ -2485,17 +2523,20 @@
         function renderDashboard() {
             const container = document.getElementById('dashboard-view');
             container.innerHTML = '';
-            container.classList.remove('has-banner');
+            container.classList.remove('has-banner', 'fit-scroll');
             const logs = getLogs();
             const todayIso = localIsoDate();
 
-            // Día sugerido: el que sigue al último finalizado (o el primero si no hay ninguno)
+            // Día sugerido: rota entre los días principales (1, 2 y 3) según el último
+            // que se finalizó de esos; los demás días son opcionales y no cuentan.
+            const mainCount = Math.min(MAIN_DAYS, routineData.length);
             let lastIdx = -1, lastTs = '';
             routineData.forEach((d, i) => {
+                if (i >= mainCount) return;
                 const ts = logs[d.dia];
                 if (ts && /^\d{4}-\d{2}-\d{2}/.test(ts) && ts > lastTs) { lastTs = ts; lastIdx = i; }
             });
-            const nextIdx = routineData.length ? (lastIdx + 1) % routineData.length : -1;
+            const nextIdx = mainCount ? (lastIdx + 1) % mainCount : -1;
             const trainedToday = lastTs.slice(0, 10) === todayIso;
             const relDays = ts => {
                 if (!/^\d{4}-\d{2}-\d{2}/.test(ts || '')) return '';
@@ -2509,7 +2550,7 @@
                 const isDone = isWithin7Days(rawTs);
                 const isNext = index === nextIdx;
                 const classes = ['card'];
-                if (index < 4) classes.push('primary');
+                classes.push(index < MAIN_DAYS ? 'primary' : 'optional');
                 if (isNext) classes.push('next-day');
                 card.className = classes.join(' ');
                 const rel = relDays(rawTs);
@@ -2521,10 +2562,10 @@
                     .map(m => `<span class="muscle-chip">${m}</span>`).join('');
 
                 card.innerHTML = `
-                    <div class="day-badge">
+                    ${index < MAIN_DAYS ? `<div class="day-badge">
                         <span class="num">${day.dia}</span>
                         <span class="lbl">Día</span>
-                    </div>
+                    </div>` : `<div class="day-badge blank"></div>`}
                     <div class="card-text">
                         <div class="day-title">${day.nombre.replace(/^Día \d+ – /, '')}</div>
                         ${isNext ? `<span class="last-log next">▶ ${trainedToday ? 'Próximo' : 'Te toca hoy'}</span>
@@ -2545,6 +2586,18 @@
             });
 
             try { renderRotationBanner(container); } catch (e) { console.error('Aviso de rutina', e); }
+            // Si los días no entran sin cortarse (muchos días o nombres largos), se scrollea
+            requestAnimationFrame(() => {
+                if (!container.classList.contains('active') || container.classList.contains('has-banner')) return;
+                const cut = [...container.querySelectorAll(':scope > .card')].some(c => {
+                    const r = c.getBoundingClientRect();
+                    return [...c.querySelectorAll('.card-text > *')].some(e => {
+                        const b = e.getBoundingClientRect();
+                        return b.height && (b.bottom > r.bottom + 1 || b.top < r.top - 1);
+                    });
+                });
+                if (cut) container.classList.add('fit-scroll');
+            });
         }
 
         // --- WORKOUT ---
@@ -2559,6 +2612,7 @@
             currentDayIdx = index;
             const dayData = routineData[index];
             const savedData = getExData();
+            try { clearStaleSeries(dayData, savedData); } catch (e) { console.error('Series', e); }
 
             history.pushState({ page: 'workout' }, '');
 
@@ -4715,11 +4769,15 @@ ${rows}
                 if (!completed && prev.completed && prev.completedDia !== undefined && prev.completedDia !== curDia) {
                     completed = prev.completed; completedDia = prev.completedDia;
                 }
+                // Cuándo se marcaron las series (para saber si son de una sesión ya finalizada)
+                const prevSame = (prev.completedDia === undefined || prev.completedDia === completedDia) ? (prev.completed || 0) : 0;
+                const completedAt = !completed ? undefined
+                    : (completed === prevSame && prev.completedAt) ? prev.completedAt : nowStamp();
                 if (sets || reps || weight || weight2 || link || img || notes || completed || falloData.some(v=>v) || comboData.some(r=>r[0]||r[1])) {
                     // Se conservan los campos que no son del formulario (timerTime, etc.)
                     allData[name] = { ...prev, sets, reps, reps2: reps2Save, weight, weight2, combined: isCombined,
                         comboFalloA: comboFallo[name]?.a || false, comboFalloB: comboFallo[name]?.b || false,
-                        falloData, comboData, link, img, notes, completed, completedDia, fecha: today };
+                        falloData, comboData, link, img, notes, completed, completedDia, completedAt, fecha: today };
                 }
                 const histEl = card.querySelector('.mini-history');
                 // Si la card muestra la sesión anterior/récord, no se reemplaza
