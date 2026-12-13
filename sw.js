@@ -1,12 +1,13 @@
 // Subir CACHE en cada publicación para forzar la actualización de los assets.
-const CACHE = 'gym-v49';
+const CACHE = 'gym-v50';
 // Rutas relativas al scope del SW (en GitHub Pages: /LHGymApp/)
 const ASSETS = ['./', 'index.html', 'manifest.json', 'icon.png', 'pelota.png'];
 const INDEX_URL = new URL('index.html', self.registration.scope).href;
 
 self.addEventListener('install', e => {
     e.waitUntil(
-        caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())
+        // cache: 'reload' = no usar la caché HTTP del navegador (GitHub Pages la guarda 10 min)
+        caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())
     );
 });
 
@@ -27,7 +28,8 @@ function networkFirst(request) {
         const timer = setTimeout(() => {
             fromCache().then(r => { if (!done && r) { done = true; resolve(r); } });
         }, 3000);
-        fetch(request).then(res => {
+        // no-cache: siempre se consulta al servidor (si no cambió, responde 304 y es rápido)
+        fetch(request.url, { cache: 'no-cache', credentials: 'same-origin' }).then(res => {
             if (res && res.ok) {
                 const copy = res.clone();
                 caches.open(CACHE).then(c => c.put(INDEX_URL, copy));
