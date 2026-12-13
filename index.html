@@ -2586,6 +2586,7 @@
             });
 
             try { renderRotationBanner(container); } catch (e) { console.error('Aviso de rutina', e); }
+            if (window._swUpdatePending) setTimeout(reloadIfUpdatePending, 300);
             // Si los días no entran sin cortarse (muchos días o nombres largos), se scrollea
             requestAnimationFrame(() => {
                 if (!container.classList.contains('active') || container.classList.contains('has-banner')) return;
@@ -6315,7 +6316,28 @@ ${rows}
 
         if ('serviceWorker' in navigator) {
             // Ruta relativa: en GitHub Pages la app vive en /LHGymApp/, no en la raíz
-            navigator.serviceWorker.register('sw.js').catch(() => {});
+            navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+                // La app instalada se retoma desde memoria sin recargar: al volver al
+                // frente se busca una versión nueva
+                document.addEventListener('visibilitychange', () => {
+                    if (document.visibilityState === 'visible') reg.update().catch(() => {});
+                });
+            }).catch(() => {});
+            // Cuando entra una versión nueva se recarga, pero solo en el inicio
+            // (dentro de un día se espera a volver, para no cortar el entrenamiento)
+            const hadController = !!navigator.serviceWorker.controller;
+            navigator.serviceWorker.addEventListener('controllerchange', () => {
+                if (!hadController || window._swReloading) return;
+                window._swUpdatePending = true;
+                reloadIfUpdatePending();
+            });
+        }
+        function reloadIfUpdatePending() {
+            if (!window._swUpdatePending || window._swReloading) return;
+            if (!document.getElementById('dashboard-view').classList.contains('active')) return;
+            if (document.querySelector('#timer-modal, #exh-modal, #day-action-sheet.open, #day-modal.open, #settings-view.active')) return;
+            window._swReloading = true;
+            location.reload();
         }
 
         function hideSplash() {
