@@ -2527,16 +2527,18 @@
             const logs = getLogs();
             const todayIso = localIsoDate();
 
-            // Día sugerido: rota entre los días principales (1, 2 y 3) según el último
-            // que se finalizó de esos; los demás días son opcionales y no cuentan.
+            // Día sugerido: entre los días principales (1, 2 y 3), el que hace más tiempo
+            // que no se hace (o nunca se hizo). Cada día es independiente: no hay orden fijo.
+            // Los demás días son opcionales y no cuentan.
             const mainCount = Math.min(MAIN_DAYS, routineData.length);
-            let lastIdx = -1, lastTs = '';
+            const validTs = ts => (ts && /^\d{4}-\d{2}-\d{2}/.test(ts)) ? ts : '';
+            let nextIdx = -1, oldestTs = null, lastTs = '';
             routineData.forEach((d, i) => {
                 if (i >= mainCount) return;
-                const ts = logs[d.dia];
-                if (ts && /^\d{4}-\d{2}-\d{2}/.test(ts) && ts > lastTs) { lastTs = ts; lastIdx = i; }
+                const ts = validTs(logs[d.dia]);
+                if (ts > lastTs) lastTs = ts;
+                if (oldestTs === null || ts < oldestTs) { oldestTs = ts; nextIdx = i; }
             });
-            const nextIdx = mainCount ? (lastIdx + 1) % mainCount : -1;
             const trainedToday = lastTs.slice(0, 10) === todayIso;
             const relDays = ts => {
                 if (!/^\d{4}-\d{2}-\d{2}/.test(ts || '')) return '';
@@ -2569,7 +2571,7 @@
                     <div class="card-text">
                         <div class="day-title">${day.nombre.replace(/^Día \d+ – /, '')}</div>
                         ${isNext ? `<span class="last-log next">▶ ${trainedToday ? 'Próximo' : 'Te toca hoy'}</span>
-                            ${rawTs ? `<span class="next-sub">Último: ${rel || shortDate}</span>` : ''}`
+                            ${rawTs ? `<span class="next-sub">✓ ${shortDate}${rel ? ' · ' + rel : ''}</span>` : ''}`
                         : isDone ? `<div class="done-overlay">
                             <span class="done-badge">✓ ${shortDate}${rel ? ' · ' + rel : ''}</span>
                         </div>` : `<span class="last-log ${rawTs ? '' : 'pending'}">
