@@ -3,6 +3,7 @@
 //
 //  /            editor (solo desde esta misma compu)
 //  /local/*     lo que usa el editor (solo desde esta misma compu)
+//  /app         baja el APK (cualquiera en el wifi: no tiene datos adentro)
 //  /api/*       lo que usa el celular (con la clave que recibe al vincularse)
 import http from 'node:http';
 import fs from 'node:fs';
@@ -39,6 +40,7 @@ function escribir(archivo, valor) {
 }
 const rutaDoc = d => path.join(DATOS, d + '.json');
 const rutaConfig = path.join(DATOS, 'config.json');
+const rutaApk = path.join(DATOS, 'LHGym.apk');
 
 const config = leer(rutaConfig, null) || { id: crypto.randomUUID(), equipos: [] };
 const docs = Object.fromEntries(DOCS.map(d => [d, leer(rutaDoc(d), { rev: 0, fecha: null, origen: null, valor: null })]));
@@ -246,6 +248,7 @@ async function local(req, res, url) {
     if (ruta === '/local/info' && metodo === 'GET') {
         return responder(res, 200, {
             compu: os.hostname(), puerto: PUERTO, carpeta: DATOS, direcciones: direcciones(),
+            apk: fs.existsSync(rutaApk),
             codigo: codigo && Date.now() < codigo.vence ? { valor: codigo.valor, vence: codigo.vence } : null,
             equipos: config.equipos.map(({ clave, ...e }) => e),
             docs: Object.fromEntries(DOCS.map(d => [d, { rev: docs[d].rev, fecha: docs[d].fecha, origen: docs[d].origen }]))
@@ -306,6 +309,11 @@ const servidor = http.createServer(async (req, res) => {
             }
             if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
             return await api(req, res, url);
+        }
+        if (url.pathname === '/app' && req.method === 'GET') {
+            if (!fs.existsSync(rutaApk)) throw new ErrorHttp(404, 'Todavía no hay un APK en la compu');
+            res.writeHead(200, { 'Content-Type': 'application/vnd.android.package-archive', 'Content-Length': fs.statSync(rutaApk).size, 'Content-Disposition': 'attachment; filename="LHGym.apk"' });
+            return fs.createReadStream(rutaApk).on('error', () => res.destroy()).pipe(res);
         }
         // Editor: solo desde esta compu y entrando por su propia dirección
         const hostOk = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '');

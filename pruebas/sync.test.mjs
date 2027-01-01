@@ -166,6 +166,13 @@ test('servidor', async t => {
             assert.equal((await ir('/api/doc/rutina', { m: 'PUT', h: aut.h, b: { baseRev: 1, valor } })).s, 422);
         assert.equal((await ir('/api/doc/personal', { m: 'PUT', h: aut.h, b: { baseRev: 1, valor: {} } })).s, 422);
     });
+    await t.test('ofrece el APK solo si está', async () => {
+        assert.equal((await ir('/app')).s, 404);
+        fs.writeFileSync(path.join(datos, 'LHGym.apk'), 'apk');
+        const r = await fetch(base + '/app');
+        assert.equal(r.status, 200);
+        assert.equal(await r.text(), 'apk');
+    });
     await t.test('restaurar una copia crea una revisión nueva', async () => {
         const c = (await ir('/local/copias')).j.find(x => x.doc === 'rutina');
         assert.equal((await ir('/local/restaurar', { m: 'POST', h: pc, b: { archivo: c.archivo } })).j.rev, 2);

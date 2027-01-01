@@ -307,6 +307,9 @@ async function pintarCelular() {
     const reales = i.direcciones.filter(d => !d.virtual);
     const dirs = reales.length ? reales : i.direcciones;
     $('#v-celular .panel').replaceChildren(
+        ...(i.apk && dirs.length ? [el('div', { class: 'caja' }, el('h2', {}, 'Instalar la app'),
+            el('p', {}, 'Con el celular en el mismo wifi, abrí esta dirección en Chrome y tocá el archivo que se descarga:'),
+            el('div', { class: 'dir' }, `http://${dirs[0].ip}:${i.puerto}/app`))] : []),
         el('div', { class: 'caja' }, el('h2', {}, 'Vincular el celular'),
             el('p', {}, 'Con el celular en el mismo wifi, abrí la app, entrá a Ajustes > Computadora y cargá estos dos datos.'),
             el('p', {}, 'Dirección'),
