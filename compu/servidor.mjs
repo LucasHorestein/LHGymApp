@@ -301,6 +301,8 @@ const servidor = http.createServer(async (req, res) => {
     try {
         const url = new URL(req.url, 'http://x');
         if (url.pathname.startsWith('/api/')) {
+            // Para ver en la ventana si el celular llega (sin claves ni códigos)
+            res.on('finish', () => console.log(`${new Date().toLocaleTimeString('es-AR', { hour12: false })}  ${String(req.socket.remoteAddress).replace('::ffff:', '')}  ${req.method} ${url.pathname}  ${res.statusCode}`));
             // La app Android no necesita CORS; esto es para probar en el navegador de la compu
             if (RE_LOCAL.test(req.headers.origin || '')) {
                 res.setHeader('Access-Control-Allow-Origin', req.headers.origin);

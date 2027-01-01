@@ -158,7 +158,7 @@
         if (clave) headers.Authorization = 'Bearer ' + clave;
         let status, data;
         if (nativa) {
-            const r = await plugin('CapacitorHttp').request({ method: metodo, url, headers, data: body, connectTimeout: Math.min(ms, 4000), readTimeout: ms, disableRedirects: true });
+            const r = await plugin('CapacitorHttp').request({ method: metodo, url, headers, data: body, connectTimeout: Math.min(ms, 10000), readTimeout: ms, disableRedirects: true });
             status = r.status;
             data = typeof r.data === 'string' ? JSON.parse(r.data || '{}') : r.data;
         } else {
@@ -353,8 +353,12 @@
         if (!/^\d{6}$/.test(codigo.trim())) throw new Error('El código tiene 6 números');
         const url = 'http://' + dir;
         let r;
-        try { r = await pedir('POST', url + '/api/vincular', { body: { codigo: codigo.trim(), nombre: nativa ? 'Celular' : 'Navegador' }, ms: 6000 }); }
-        catch (e) { throw e.estado ? e : new Error('No encontré la compu en esa dirección. Fijate que LHGym esté abierto y que estés en el mismo wifi'); }
+        try { r = await pedir('POST', url + '/api/vincular', { body: { codigo: codigo.trim(), nombre: nativa ? 'Celular' : 'Navegador' }, ms: 12000 }); }
+        catch (e) {
+            if (e.estado) throw e;
+            const motivo = [e.code, e.message].filter(Boolean).join(': ').slice(0, 160);
+            throw new Error(`No encontré la compu en ${dir}. Fijate que LHGym esté abierto y que estés en el mismo wifi. Motivo: ${motivo || 'desconocido'}`);
+        }
         guardarVinculo({ url, ips: [], id: r.id, equipo: r.equipo, clave: r.clave, compu: r.compu, revs: { rutina: null, personal: null }, hashes: {}, ultima: null });
     }
 
@@ -369,7 +373,7 @@
             b.className = 'add-ex-btn'; b.style.cssText = 'width:100%; margin-bottom:10px;'; b.textContent = txt;
             b.onclick = async () => {
                 b.disabled = true;
-                try { await fn(); } catch (e) { showToast(e.message, 6000); } finally { b.disabled = false; }
+                try { await fn(); } catch (e) { showToast(e.message, 12000); } finally { b.disabled = false; }
             };
             return b;
         };
