@@ -1,8 +1,8 @@
 ext {
     minSdkVersion = 26
     compileSdkVersion = 37
-    // 36 a propósito: desde 37 Android exige otro permiso para hablar con equipos del wifi
-    targetSdkVersion = 36
+    // Desde 37 hay que pedir ACCESS_LOCAL_NETWORK para hablar con la compu (RedLocalPlugin)
+    targetSdkVersion = 37
     androidxActivityVersion = '1.13.0'
     androidxAppCompatVersion = '1.8.0'
     androidxCoordinatorLayoutVersion = '1.3.0'

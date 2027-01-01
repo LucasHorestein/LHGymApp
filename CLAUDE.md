@@ -28,7 +28,7 @@ PWA personal para seguir rutinas de gimnasio (días, grupos musculares, ejercici
 - Los datos viven fuera del repo, en `C:\Users\horestein\LHGymDatos` (con `copias/`). **El repo es público: nunca subir datos ni la firma.**
 
 ## Correr y desplegar
-- APK: lo compila `.github/workflows/apk.yml` (artefacto `LHGym`). La firma está en los secretos `LHGYM_KEYSTORE_B64` y `LHGYM_KEYSTORE_PASS`; tiene que ser siempre la misma o Android no deja actualizar. `targetSdk` queda en 36: desde 37 hace falta otro permiso para la red local.
+- APK: lo compila `.github/workflows/apk.yml` (artefacto `LHGym`). La firma está en los secretos `LHGYM_KEYSTORE_B64` y `LHGYM_KEYSTORE_PASS`; tiene que ser siempre la misma o Android no deja actualizar. Desde Android 17 (`targetSdk` 37) la app pide el permiso "Dispositivos cercanos" al vincular (`RedLocalPlugin`): sin él no llega a la compu. La prueba corre en Android 15 y 17.
 - Local: `python -m http.server 8082` (configurado en `.claude/launch.json` como `LHGymApp`).
 - Producción: GitHub Pages desde `master`, en https://lucashorestein.github.io/LHGymApp/
 - `C:\Users\horestein\Desktop\Apps\gym-deploy` es el proyecto viejo (antes en Netlify) del que salió este. **Los cambios se hacen solo en LHGymApp, no en gym-deploy.**

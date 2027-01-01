@@ -60,7 +60,18 @@ try {
     const { valor: codigo } = await local('codigo', 'POST');
     await js(`openSettings(); await new Promise(r => setTimeout(r, 500)); document.getElementById('sync-section').scrollIntoView({ block: 'center' })`);
     await esperar(1500); foto('2-ajustes');
-    assert.equal(await js(`await LHSync.vincular('10.0.2.2:8090', '${codigo}'); await LHSync.sincronizar({ manual: true })`), 'ok');
+    await js(`globalThis.vinculando = LHSync.vincular('10.0.2.2:8090', '${codigo}').then(() => 'ok', e => e.message); 1`);
+    if (Number(adb('shell', 'getprop', 'ro.build.version.sdk')) >= 37) {
+        const boton = await hasta('pide permiso para la red de casa', () => {
+            adb('shell', 'uiautomator', 'dump', '/sdcard/v.xml');
+            return /permission_allow_button"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(adb('shell', 'cat', '/sdcard/v.xml'));
+        }, 20);
+        foto('2b-permiso');
+        const [x1, y1, x2, y2] = boton.slice(1).map(Number);
+        adb('shell', 'input', 'tap', String((x1 + x2) >> 1), String((y1 + y2) >> 1));
+    }
+    assert.equal(await js('await vinculando'), 'ok');
+    assert.equal(await js('await LHSync.sincronizar({ manual: true })'), 'ok');
     assert.equal(await js(`getExData()['Press ñandú'].weight`), '25');
     await esperar(2500); // se recarga sola
     js = await conectar();

@@ -169,6 +169,13 @@
         return data;
     }
 
+    // Android 17 pide permiso para la red de casa. Solo se pregunta cuando lo inicia el usuario
+    async function permisoRed() {
+        if (!nativa) return;
+        const { permitido } = await plugin('RedLocal').pedir();
+        if (!permitido) throw new Error('Falta un permiso para llegar a la compu. En el celular: Ajustes > Apps > Gym > Permisos > Dispositivos cercanos > Permitir');
+    }
+
     async function hmac(claveTxt, texto) {
         const te = new TextEncoder();
         const k = await crypto.subtle.importKey('raw', te.encode(claveTxt), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -245,6 +252,7 @@
         let v = leerVinculo();
         if (!v) return 'sin-vincular';
         if (ocupada()) return 'ocupada';
+        if (manual) await permisoRed();
         const url = await encontrar(v);
         const clave = `${v.equipo}.${v.clave}`;
         const { revs, ips } = await pedir('GET', url + '/api/estado', { clave });
@@ -351,6 +359,7 @@
         if (!/^[\w.-]+(:\d+)?$/.test(dir)) throw new Error('Revisá la dirección. Es algo como 192.168.0.10:8090');
         if (!/:\d+$/.test(dir)) dir += ':8090';
         if (!/^\d{6}$/.test(codigo.trim())) throw new Error('El código tiene 6 números');
+        await permisoRed();
         const url = 'http://' + dir;
         let r;
         try { r = await pedir('POST', url + '/api/vincular', { body: { codigo: codigo.trim(), nombre: nativa ? 'Celular' : 'Navegador' }, ms: 12000 }); }

@@ -50,6 +50,10 @@ jobs:
     needs: apk
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        android: ['35', '37.0']
     env:
       # avdmanager y el emulador usan carpetas distintas si no se les dice cuál
       ANDROID_AVD_HOME: /home/runner/avd
@@ -65,7 +69,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          IMG="system-images;android-35;google_apis;x86_64"
+          IMG="system-images;android-${{ matrix.android }};google_apis;x86_64"
           sdkmanager --install "$IMG" emulator platform-tools > /dev/null
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd -n t -k "$IMG" -d pixel_6
@@ -76,4 +80,4 @@ jobs:
       - run: node pruebas/android.mjs app-debug.apk
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: capturas, path: capturas, retention-days: 5 }
+        with: { name: 'capturas-${{ matrix.android }}', path: capturas, retention-days: 5 }
