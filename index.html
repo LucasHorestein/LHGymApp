@@ -723,6 +723,10 @@
         /* ── PROGRESO EN LA CARD ── */
         .mini-history.has-prog { color: var(--muted); font-size: 0.74rem; line-height: 1.5; }
         .mini-history[onclick] { cursor: pointer; }
+        .mini-history:empty { display: none; }
+        /* Lo que pide la rutina, tal como está escrito */
+        .ex-goal { padding: 0 16px 8px; text-align: center; font-size: 0.82rem; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+        .ex-goal span { color: var(--text); font-weight: 600; }
         /* Card compacta: A+B y timer en la fila del nombre (uno de cada lado, el nombre queda centrado) */
         .ex-row-1.ex-head { padding: 10px 8px 6px; gap: 6px; }
         .ex-head-side { flex: 0 0 72px; display: flex; align-items: center; gap: 4px; }
@@ -2677,6 +2681,18 @@
             return m ? m[1] : '';
         }
 
+        // Indicación completa de la rutina: "4×6-8 (bajada 3s) · 25kg"
+        function goalText(item) {
+            const s = String(item.s || '').trim();
+            if (!s) return '';
+            const p = String(item.p || '').trim();
+            const conPeso = p && !/^(peso|0+([.,]0+)?\s*(kg)?)$/i.test(p);
+            return s.replace(/(\d)x(?=[\dA-ZÁ])/g, '$1×') + (conPeso ? ' · ' + p : '');
+        }
+
+        // "3x20-30s": lo que se anota son segundos
+        const repsLabel = item => /^\d+x\d+(-\d+)?\s*s\b/.test((item && item.s) || '') ? 'Segundos' : 'Reps';
+
         function buildExerciseCard(item, exIdx, savedData) {
             const isMediaDay = true; const isUrlDay = true; // always available
             let defSets = "", defReps = "", defReps2 = "", defWeight = "", defWeight2 = "", defLink = "", defImg = "", defFalloData = [], defNotes = "", defComboData = [];
@@ -2690,13 +2706,16 @@
             // Pre-load weight from JSON if no saved data
             defWeight = parseJsonWeight(item.p);
 
-            let historyLabel = `Meta: ${item.p || '0'}`;
+            const goal = goalText(item);
+            let historyLabel = goal ? '' : `Meta: ${item.p || '0'}`;
             if (savedData[item.n]) {
                 const sd     = savedData[item.n];
                 prevWeight   = sd.weight    || "";
                 prevWeight2  = sd.weight2   || "";
                 defSets      = sd.sets      || defSets;
-                defReps      = sd.reps      || defReps;
+                // Antes "Máx-2" se guardaba como 1 con solo entrar al día: ese 1 no lo puso nadie
+                const unoFalso = sd.reps === '1' && !sd.completed && defReps && !/\d/.test(defReps[0]) && defReps !== 'Fallo';
+                defReps      = (!unoFalso && sd.reps) || defReps;
                 defReps2     = sd.reps2     || "";
                 defWeight    = sd.weight    || defWeight;
                 defWeight2   = sd.weight2   || "";
@@ -2747,7 +2766,8 @@
             const defFalloA = defCombined ? !!(comboFallo[item.n]?.a) : false;
             const defFalloB = defCombined ? !!(comboFallo[item.n]?.b) : false;
             const numSets   = parseInt(defSets) || 4;
-            const numReps   = isFallo ? 1 : (parseInt(defReps) || 1);
+            // Si la rutina no da un número ("Máx-2"), el campo queda vacío para anotar las que salgan
+            const numReps   = isFallo ? 1 : (parseInt(defReps) || (String(defReps).trim() ? '' : 1));
             const checkedCount = completedSets[item.n] || 0;
             const isDone    = checkedCount >= numSets && numSets > 0;
             const hasDot    = defNotes.trim().length > 0;
@@ -2844,6 +2864,7 @@
                         <button class="ex-options-btn" title="Opciones" onclick="openExOptions('${safeName}','${safeId}',${currentDayIdx},${exIdx})">···</button>
                     </div>
                 </div>
+                ${goal ? `<div class="ex-goal">Objetivo: <span>${escHtml(goal)}</span></div>` : ''}
                 ${hasProg ? `<div class="mini-history has-prog prev-strip"${prog.count ? ` onclick="openExerciseHistory('${safeName}')" title="Ver progreso"` : ''}>${historyLabel} <span class="prog-link">📈</span></div>` : ''}
                 <div class="stats-wrap">
                     ${defCombined ? `
@@ -2912,7 +2933,7 @@
                             </div>
                         </div>
                         <div class="stat-cell">
-                            <label class="stat-label">Reps</label>
+                            <label class="stat-label">${repsLabel(item)}</label>
                             <div class="reps-stepper-wrap">
                                 <div class="stepper-box"${isFallo ? ' style="display:none"' : ''}>
                                     <button class="stepper-btn" onclick="stepReps(this,-1)">−</button>
@@ -5614,7 +5635,7 @@ ${rows}
                             </div>
                         </div>
                         <div class="stat-cell">
-                            <label class="stat-label">Reps</label>
+                            <label class="stat-label">${repsLabel(card._exData)}</label>
                             <div class="reps-stepper-wrap">
                                 <div class="stepper-box">
                                     <button class="stepper-btn" onclick="stepReps(this,-1)">−</button>
@@ -5825,7 +5846,7 @@ ${rows}
             const card  = btn.closest('.exercise-card');
             const input = card.querySelector('.in-reps-num');
             if (!input || input.disabled) return;
-            input.value = Math.max(1, Math.min(99, (parseInt(input.value) || 1) + delta));
+            input.value = Math.max(1, Math.min(99, (parseInt(input.value) || 0) + delta));
             scheduleAutoSave();
         }
 
