@@ -1,0 +1,74 @@
+# Prueba la sincronización y compila la app Android.
+# Con la firma cargada en los secretos sale el APK para instalar; sin ella, uno de prueba.
+name: App Android
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [master]
+    paths: [index.html, sync.js, icon.png, pelota.png, 'compu/**', 'celular/**', 'pruebas/**', '.github/workflows/apk.yml']
+permissions:
+  contents: read
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: node --test pruebas/sync.test.mjs
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      LHGYM_VERSION: ${{ github.run_number }}
+      FIRMA: ${{ secrets.LHGYM_KEYSTORE_B64 }}
+      LHGYM_KEYSTORE_PASS: ${{ secrets.LHGYM_KEYSTORE_PASS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: celular/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci && npm run android
+        working-directory: celular
+      - run: chmod +x gradlew && ./gradlew --no-daemon assembleDebug
+        working-directory: celular/android
+      - name: APK firmado
+        if: env.FIRMA != ''
+        working-directory: celular/android
+        run: |
+          echo "$FIRMA" | base64 -d > "$RUNNER_TEMP/firma.p12"
+          LHGYM_KEYSTORE="$RUNNER_TEMP/firma.p12" ./gradlew --no-daemon assembleRelease
+          rm "$RUNNER_TEMP/firma.p12"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/LHGym.apk"
+      - uses: actions/upload-artifact@v4
+        if: env.FIRMA != ''
+        with: { name: LHGym, path: LHGym.apk }
+      - uses: actions/upload-artifact@v4
+        with: { name: debug, path: celular/android/app/build/outputs/apk/debug/app-debug.apk, retention-days: 3 }
+  emulador:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { name: debug }
+      - name: Arrancar el emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          IMG="system-images;android-35;google_apis;x86_64"
+          sdkmanager --install "$IMG" emulator platform-tools > /dev/null
+          echo no | avdmanager create avd -n t -k "$IMG" -d pixel_6
+          nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emu.log 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          adb shell settings put global window_animation_scale 0
+      - run: node pruebas/android.mjs app-debug.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: capturas, path: capturas, retention-days: 5 }
