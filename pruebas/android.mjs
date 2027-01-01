@@ -109,3 +109,4 @@ try {
     foto('6-pdf');
     console.log('✓ App Android: todo bien');
 } finally { srv.kill(); }
+process.exit(0); // la conexión con el WebView queda abierta y no dejaría terminar
