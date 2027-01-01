@@ -76,7 +76,7 @@ try {
     // Entrenar en el celular -> llega solo a la compu
     await js(`openWorkout(1); await new Promise(r => setTimeout(r, 500)); document.querySelector('.series-check').click()`);
     await esperar(1200); foto('4-dia');
-    const antes = (await local('info')).docs.personal.rev;
+    const antes = (await local('info')).docs.personal.rev, vinculo = await js('localStorage.gym_sync');
     await js(`document.getElementById('finish-day-btn').click()`);
     await hasta('el entrenamiento llega a la compu', async () => (await local('info')).docs.personal.rev > antes, 20);
 
@@ -85,6 +85,11 @@ try {
     adb('shell', 'am', 'start', '-W', '-n', `${APP}/.MainActivity`);
     js = await conectar();
     assert.equal(await js('Object.keys(getLogs()).length'), 2);
+
+    // Como si se hubiera cerrado antes de recibir la respuesta: no tiene que preguntar nada
+    await js(`localStorage.gym_sync = ${JSON.stringify(vinculo)}`);
+    assert.equal(await js(`await Promise.race([LHSync.sincronizar(), new Promise(r => setTimeout(r, 15000, 'sin terminar'))])`), 'ok');
+    assert.equal(await js(`!!document.getElementById('sync-modal')`), false);
 
     // Atrás dentro de un día vuelve al inicio, y en el inicio no cierra la app
     await js('openWorkout(0)');
@@ -100,13 +105,13 @@ try {
     // Exportar y PDF abren las pantallas del sistema
     const arriba = () => (adb('shell', 'dumpsys', 'activity', 'activities').match(/ResumedActivity.*/g) || []).join('\n');
     await js('exportData()');
-    await hasta('se abre compartir', () => !arriba().includes(APP), 15);
-    foto('5-compartir');
+    await hasta('se abre compartir', () => /chooser|resolver/i.test(arriba()), 15);
+    await esperar(2000); foto('5-compartir');
     adb('shell', 'input', 'keyevent', '4');
     await hasta('vuelve a la app', () => arriba().includes(APP), 10);
     await js(`void LHNativa.imprimir('<h1>Rutina</h1>', 'Rutina')`);
     await hasta('se abre la impresión', () => /print/i.test(arriba()), 20);
-    foto('6-pdf');
+    await esperar(4000); foto('6-pdf');
     console.log('✓ App Android: todo bien');
 } finally { srv.kill(); }
 process.exit(0); // la conexión con el WebView queda abierta y no dejaría terminar

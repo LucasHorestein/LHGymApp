@@ -44,7 +44,8 @@ function networkFirst(request) {
 
 self.addEventListener('fetch', e => {
     const req = e.request;
-    if (req.method !== 'GET') return;
+    // Lo que va a otra dirección (la compu) no pasa por acá
+    if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
     if (req.mode === 'navigate') {
         e.respondWith(networkFirst(req));
         return;

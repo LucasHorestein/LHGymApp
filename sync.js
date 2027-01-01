@@ -255,6 +255,16 @@
         const accion = {};
         for (const d of ['rutina', 'personal']) accion[d] = decidir(revs[d], v.revs[d], inicio[d] === v.hashes[d]);
 
+        // Si la app se cerró después de subir y antes de recibir la respuesta, la compu
+        // tiene una revisión más pero la escribió este celular: no es un conflicto.
+        for (const d of Object.keys(accion).filter(x => accion[x] === 'conflicto')) {
+            const r = await pedir('GET', `${url}/api/doc/${d}`, { clave, ms: 60000 });
+            const h = hash(d === 'personal' ? Object.fromEntries(CLAVES.map(k => [k, r.valor[k]])) : r.valor);
+            if (h !== inicio[d] && h !== v.enviando?.[d]) continue;
+            v.revs[d] = revs[d] = r.rev; v.hashes[d] = h;
+            accion[d] = h === inicio[d] ? 'nada' : 'subir';
+        }
+
         const choque = Object.keys(accion).filter(d => accion[d] === 'conflicto');
         if (choque.length) {
             let gana = preferencia || (sinUso(loc) ? 'compu' : null);
@@ -307,6 +317,8 @@
             const h = hash(fin[d]);
             if (v.revs[d] === revs[d] && v.hashes[d] === h && revs[d]) continue;
             const valor = d === 'personal' ? { ...fin.personal, mapa: mapaDe(fin.rutina) } : fin.rutina;
+            v.enviando = { ...v.enviando, [d]: h };
+            guardarVinculo(v);
             const r = await pedir('PUT', `${url}/api/doc/${d}`, { clave, body: { baseRev: revs[d], valor }, ms: 60000 });
             v.revs[d] = r.rev; v.hashes[d] = h;
             guardarVinculo(v); // por si se corta antes del segundo
