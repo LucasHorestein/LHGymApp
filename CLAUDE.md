@@ -6,6 +6,10 @@ PWA personal para seguir rutinas de gimnasio (días, grupos musculares, ejercici
 - Sin build ni dependencias: HTML + CSS + JS vanilla.
 - `index.html`: toda la app (~5100 líneas). CSS en el `<style>` principal y JS en el `<script>` principal, al final del archivo.
 - `sw.js`: service worker con rutas relativas (la app vive en `/LHGymApp/`). La página se pide primero a la red (3 s de límite, si no, caché) y el resto es cache-first. **Igual subir `CACHE` (`gym-vNN`) en cada publicación** para refrescar los assets. Cuando el usuario dice "no veo el cambio", revisar esto primero.
+- `sync.js`: sincronización con la compu y adaptaciones a la app Android (`LHNativa`: compartir archivos, imprimir). Se carga después del script principal. En la página publicada (https) no se activa.
+- `compu/`: servidor de la compu (`servidor.mjs`, Node sin dependencias) y editor de rutinas (`editor.html`). Se abre con `LHGym.bat`.
+- `celular/`: proyecto Android (Capacitor). Usa los mismos archivos web: `npm run android` los copia. No editar `celular/www`.
+- `pruebas/`: `node --test pruebas/sync.test.mjs` (lógica y servidor) y `android.mjs` (emulador, corre en GitHub).
 - `manifest.json`, `icon.png`, `pelota.png`: assets de la PWA (el ícono/logo es la pelota).
 - `mockup_*.html`, `preview_dashboard.html`, `sound_preview.html`: maquetas o pruebas sueltas, no forman parte de la app.
 
@@ -16,7 +20,15 @@ PWA personal para seguir rutinas de gimnasio (días, grupos musculares, ejercici
 - Hay export/import de backup en JSON (`gym_backup_YYYY-MM-DD.json`, incluye el historial). El usuario a veces importa rutinas en JSON hechas a mano (también se acepta una rutina suelta como array): `normalizeRoutine` las valida/repara y antes de importar se descarga una copia (`gym_autobackup` para restaurar desde Ajustes). Si se cambia el formato de datos, hay que mantener la compatibilidad o agregar una migración. **Nunca perder datos del usuario.** Leer/escribir siempre con `readJSON`/`writeJSON` (avisan si la memoria se llena).
 - Fotos de referencia: base64 en `gym_data` a 800 px. Ajustes muestra el espacio usado (~5 MB) y tiene "Optimizar fotos".
 
+## Sincronización celular y compu
+- El celular guarda todo localmente y sincroniza al abrir la app o volver al inicio, si encuentra la compu en el wifi. Nunca dentro de un día.
+- Dos documentos con número de revisión: `rutina` y `personal` (data, logs, historial, config). La compu solo edita la rutina. Si un documento cambió de los dos lados se pregunta, y lo descartado queda en Copias. Una app recién instalada nunca pisa a la compu.
+- Cada día y ejercicio tiene un `uid` fijo: `acomodar()` lo usa para que pesos, ✓ e historial sigan a su día y ejercicio cuando la rutina cambia. Si se agrega un dato que dependa del número de día o del nombre, hay que sumarlo ahí.
+- `gym_sync` (vínculo con la clave) no va en el backup.
+- Los datos viven fuera del repo, en `C:\Users\horestein\LHGymDatos` (con `copias/`). **El repo es público: nunca subir datos ni la firma.**
+
 ## Correr y desplegar
+- APK: lo compila `.github/workflows/apk.yml` (artefacto `LHGym`). La firma está en los secretos `LHGYM_KEYSTORE_B64` y `LHGYM_KEYSTORE_PASS`; tiene que ser siempre la misma o Android no deja actualizar. `targetSdk` queda en 36: desde 37 hace falta otro permiso para la red local.
 - Local: `python -m http.server 8082` (configurado en `.claude/launch.json` como `LHGymApp`).
 - Producción: GitHub Pages desde `master`, en https://lucashorestein.github.io/LHGymApp/
 - `C:\Users\horestein\Desktop\Apps\gym-deploy` es el proyecto viejo (antes en Netlify) del que salió este. **Los cambios se hacen solo en LHGymApp, no en gym-deploy.**

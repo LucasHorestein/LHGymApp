@@ -116,6 +116,7 @@ async function pedir(ruta, metodo = 'GET', body) {
 }
 const conAviso = f => async (...a) => { try { return await f(...a); } catch (e) { aviso(e.message, 7000); } };
 
+const sinPendientes = () => { if (sucio()) throw new Error('Tenés cambios sin guardar en la rutina. Guardalos o deshacelos primero.'); };
 const sucio = () => JSON.stringify(rutina) !== guardado;
 function pintarEstado(txt) {
     const s = sucio();
@@ -288,6 +289,7 @@ function botonImportar() {
     const inp = el('input', { type: 'file', accept: '.json', hidden: true, onchange: conAviso(async () => {
         const f = inp.files[0]; inp.value = '';
         if (!f) return;
+        sinPendientes();
         let obj;
         try { obj = JSON.parse(await f.text()); } catch { throw new Error('Ese archivo no es un JSON válido'); }
         if (rutina.length && !confirm('El backup reemplaza la rutina y los datos guardados en la compu. Lo actual queda en Copias. ¿Seguir?')) return;
@@ -331,6 +333,7 @@ async function pintarCopias() {
             ...lista.map(c => el('div', { class: 'renglon' },
                 el('span', {}, `${que[c.doc]} · ${c.fecha}`, el('small', { class: 'usado' }, c.descartada ? '  (descartada al sincronizar)' : c.rev === i.docs[c.doc].rev ? '  (la actual)' : '')),
                 c.rev === i.docs[c.doc].rev && !c.descartada ? null : el('button', { onclick: conAviso(async () => {
+                    sinPendientes();
                     if (!confirm(`¿Volver a esta copia de ${que[c.doc].toLowerCase()}? Lo actual también queda guardado en Copias.`)) return;
                     await pedir('restaurar', 'POST', { archivo: c.archivo }); await cargar(); await pintarCopias(); aviso('✓ Copia restaurada');
                 }) }, 'Restaurar')))));
