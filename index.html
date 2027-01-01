@@ -707,6 +707,17 @@
         .storage-bar { height: 8px; border-radius: 99px; background: var(--surface-h); overflow: hidden; }
         .storage-bar-fill { height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.3s; }
         .storage-bar-fill.warn { background: var(--danger); }
+        .sync-texto { margin-bottom: 12px; font-size: 0.82rem; color: var(--muted); text-align: left; line-height: 1.45; }
+        .sync-campo { display: block; margin-bottom: 10px; font-size: 0.82rem; color: var(--muted); text-align: left; }
+        .sync-campo input { display: block; width: 100%; margin-top: 4px; padding: 12px; border-radius: 12px; font-size: 1rem;
+            border: 1px solid rgba(var(--accent-rgb),0.45); background: var(--surface); color: var(--text); font-family: var(--font); }
+        #sync-modal { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,0.7); }
+        .sync-box { width: 100%; max-width: 380px; padding: 22px; border-radius: 20px; background: #1a130c; border: 1px solid rgba(var(--accent-rgb),0.45); }
+        [data-theme="light"] .sync-box { background: #f3ebde; }
+        .sync-box p { margin: 0 0 18px; color: var(--text); font-size: 0.95rem; line-height: 1.45; text-align: center; }
+        .sync-btn { display: block; width: 100%; margin-top: 8px; padding: 13px; border-radius: 12px; font: inherit; font-weight: 700; font-size: 0.92rem;
+            border: 1px solid rgba(var(--accent-rgb),0.45); background: transparent; color: var(--text); cursor: pointer; }
+        .sync-btn.fuerte { background: var(--accent); border-color: var(--accent); color: #fff; }
         .storage-text { margin-top: 6px; font-size: 0.76rem; color: var(--muted); line-height: 1.4; }
 
         /* ── PROGRESO EN LA CARD ── */
@@ -1770,6 +1781,12 @@
                 <div class="color-swatch-grid" id="color-swatches"></div>
             </div>
 
+            <!-- Computadora -->
+            <div id="sync-section" style="display:none; margin-top:22px; border-top:1px solid var(--border); padding-top:20px;">
+                <h3 style="color:var(--text); margin-bottom:8px; font-size:0.85rem; letter-spacing:1px; text-align:left;">Computadora</h3>
+                <div id="sync-settings"></div>
+            </div>
+
             <!-- Datos -->
             <div style="margin-top:22px; border-top:1px solid var(--border); padding-top:20px;">
                 <h3 style="color:var(--text); margin-bottom:14px; font-size:0.85rem; letter-spacing:1px; text-align:left;">Datos</h3>
@@ -2589,6 +2606,7 @@
 
             try { renderRotationBanner(container); } catch (e) { console.error('Aviso de rutina', e); }
             if (window._swUpdatePending) setTimeout(reloadIfUpdatePending, 300);
+            window.LHSync?.pronto();
             // Si los días no entran sin cortarse (muchos días o nombres largos), se scrollea
             requestAnimationFrame(() => {
                 if (!container.classList.contains('active') || container.classList.contains('has-banner')) return;
@@ -3088,6 +3106,7 @@
             // Build color swatches
             buildColorSwatches(config.accentColor || '#e8722a');
             renderStorageInfo();
+            window.LHSync?.pintarAjustes();
             renderRotationSettings();
         }
 
@@ -3251,6 +3270,11 @@ ${rows}
 <script>window.onload = function(){ window.print(); };<\/script>
 </body></html>`;
 
+            if (window.LHNativa) {
+                LHNativa.imprimir(printHtml.replace(/<script>[\s\S]*?<\/script>/, ''), 'Rutina')
+                    .catch(e => { console.error('PDF', e); showToast('⚠ No se pudo armar el PDF', 4000); });
+                return;
+            }
             const blob = new Blob([printHtml], { type: 'text/html' });
             const url  = URL.createObjectURL(blob);
             const win  = window.open(url, '_blank');
@@ -3360,7 +3384,13 @@ ${rows}
             return b;
         }
 
-        function downloadJSON(obj, filename) {
+        function downloadJSON(obj, filename, interno) {
+            if (window.LHNativa) {
+                const txt = JSON.stringify(obj, null, 2);
+                (interno ? LHNativa.guardarInterno(txt, filename) : LHNativa.compartirArchivo(txt, filename))
+                    .catch(e => { console.error('Archivo', e); showToast('⚠ No se pudo guardar el archivo', 4000); });
+                return;
+            }
             const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
@@ -3373,7 +3403,7 @@ ${rows}
 
         function exportData() {
             downloadJSON(currentBackup(), `gym_backup_${new Date().toISOString().slice(0,10)}.json`);
-            showToast('✓ Exportado');
+            if (!window.LHNativa) showToast('✓ Exportado');
         }
 
         const isPlainObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -3422,7 +3452,7 @@ ${rows}
         function makeAutoBackup() {
             const snap = currentBackup();
             const fecha = new Date().toISOString();
-            downloadJSON(snap, `gym_backup_antes_de_importar_${fecha.slice(0,10)}.json`);
+            downloadJSON(snap, `gym_backup_antes_de_importar_${fecha.slice(0,10)}.json`, true);
             try {
                 const raw = JSON.stringify({ fecha, data: snap });
                 if (raw.length < 1500000) localStorage.setItem('gym_autobackup', raw);
@@ -3565,6 +3595,7 @@ ${rows}
             if (cfgChanged) saveConfig(cfg);
             const saved = before - storageUsage().total;
             renderStorageInfo();
+            window.LHSync?.pintarAjustes();
             showToast(n ? `✓ ${n} imagen${n === 1 ? '' : 'es'} optimizada${n === 1 ? '' : 's'} (−${(saved / 1024 / 1024).toFixed(1).replace('.', ',')} MB)` : 'Las fotos ya están optimizadas', 3500);
         }
 
@@ -6316,7 +6347,8 @@ ${rows}
         }
 
 
-        if ('serviceWorker' in navigator) {
+        // En la app Android los archivos vienen adentro, y en la compu los da su servidor
+        if ('serviceWorker' in navigator && !window.LHCompu && !window.Capacitor?.isNativePlatform?.()) {
             // Ruta relativa: en GitHub Pages la app vive en /LHGymApp/, no en la raíz
             navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
                 // La app instalada se retoma desde memoria sin recargar: al volver al
@@ -6427,5 +6459,6 @@ ${rows}
             });
         })();
     </script>
+    <script src="sync.js"></script>
 </body>
 </html>

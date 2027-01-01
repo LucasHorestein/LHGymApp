@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LHGym</title>
+<link rel="icon" href="/pelota.png">
+<style>
+    :root { color-scheme: dark; --fondo:#0d0a07; --sup:#1a130c; --sup2:#241a10; --borde:#3a2a1a; --texto:#f5ede4; --tenue:#a89684; --acento:#e8722a; --rojo:#e5534b; --verde:#4ec97b; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--fondo); color: var(--texto); font: 15px/1.4 system-ui, "Segoe UI", sans-serif; height: 100vh; display: flex; flex-direction: column; }
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; background: var(--sup2); border: 1px solid var(--borde); border-radius: 10px; padding: 8px 14px; }
+    button:hover:not(:disabled) { border-color: var(--acento); }
+    button:disabled { opacity: .45; cursor: default; }
+    button.fuerte { background: var(--acento); border-color: var(--acento); color: #fff; font-weight: 700; }
+    button.icono { padding: 4px 9px; background: none; border-color: transparent; color: var(--tenue); }
+    button.icono:hover { color: var(--acento); }
+    :focus-visible { outline: 2px solid var(--acento); outline-offset: 1px; }
+    input { background: var(--sup2); border: 1px solid transparent; border-radius: 8px; padding: 7px 10px; width: 100%; min-width: 0; }
+    input:hover { border-color: var(--borde); }
+    input::placeholder { color: #7a6a5a; }
+    header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--borde); }
+    header img { width: 34px; height: 34px; border-radius: 50%; }
+    header nav { display: flex; gap: 6px; }
+    header nav button[aria-current=true] { border-color: var(--acento); color: var(--acento); }
+    #estado { margin-left: auto; color: var(--tenue); }
+    #estado.pendiente { color: var(--acento); }
+    main { flex: 1; min-height: 0; overflow: auto; }
+    main[hidden], header [hidden] { display: none !important; }
+    /* La app se ve con la medida de un celular */
+    #v-app { display: flex; justify-content: center; align-items: center; padding: 14px; overflow: hidden; }
+    #v-app iframe { width: 430px; max-width: 100%; height: 100%; max-height: 932px; border: 1px solid var(--borde); border-radius: 26px; background: var(--fondo); }
+    #v-rutina { display: grid; grid-template-columns: 290px 1fr; overflow: hidden; }
+    #dias { border-right: 1px solid var(--borde); padding: 14px; overflow: auto; }
+    .dia { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--borde); border-radius: 12px; margin-bottom: 8px; background: var(--sup); cursor: pointer; }
+    .dia[aria-current=true] { border-color: var(--acento); }
+    .dia .num { flex: 0 0 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; background: var(--acento); color: #fff; font-weight: 800; }
+    .dia .num.vacio { background: var(--sup2); }
+    .dia .nom { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .dia small { display: block; color: var(--tenue); }
+    .agarre { cursor: grab; color: var(--tenue); user-select: none; }
+    .encima { box-shadow: 0 -3px 0 var(--acento); }
+    #detalle { padding: 18px 24px 80px; overflow: auto; }
+    .cab { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; margin-bottom: 18px; }
+    .cab label { color: var(--tenue); font-size: 13px; }
+    .cab input { color: var(--texto); font-size: 16px; margin-top: 4px; background: var(--sup); border-color: var(--borde); }
+    .fila { display: grid; grid-template-columns: 24px minmax(180px,2.2fr) minmax(90px,1fr) minmax(90px,1fr) minmax(140px,1.4fr) minmax(120px,1.1fr) 74px; gap: 8px; align-items: center; padding: 4px 8px; border-radius: 10px; }
+    .fila:hover { background: var(--sup); }
+    .fila.titulos { color: var(--tenue); font-size: 13px; position: sticky; top: -18px; background: var(--fondo); z-index: 1; padding: 8px; }
+    .fila.grupo { grid-template-columns: 24px 1fr 74px; margin-top: 16px; }
+    .fila.grupo input { color: var(--acento); font-weight: 800; font-size: 17px; background: none; }
+    .usado { color: var(--tenue); font-size: 13px; }
+    .acciones { text-align: right; white-space: nowrap; }
+    .pie { display: flex; gap: 10px; margin-top: 18px; }
+    .panel { max-width: 720px; margin: 0 auto; padding: 28px 24px; }
+    .caja { background: var(--sup); border: 1px solid var(--borde); border-radius: 16px; padding: 20px; margin-bottom: 18px; }
+    .caja h2 { margin: 0 0 8px; font-size: 18px; color: var(--acento); }
+    .caja p { color: var(--tenue); margin: 0 0 14px; }
+    .codigo { font-size: 44px; font-weight: 800; letter-spacing: 8px; font-variant-numeric: tabular-nums; }
+    .dir { font-size: 22px; font-weight: 700; }
+    .renglon { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--borde); }
+    .renglon span { flex: 1; }
+    #aviso { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--sup2); border: 1px solid var(--acento); border-radius: 12px; padding: 12px 20px; max-width: 80vw; }
+    #aviso[hidden] { display: none; }
+    .vacia { text-align: center; padding: 60px 20px; color: var(--tenue); }
+    @media (max-width: 1000px) { #v-rutina { grid-template-columns: 220px 1fr; } }
+</style>
+</head>
+<body>
+<header>
+    <img src="/pelota.png" alt="">
+    <nav>
+        <button data-v="app" aria-current="true">App</button>
+        <button data-v="rutina">Editar rutina</button>
+        <button data-v="celular">Celular</button>
+        <button data-v="copias">Copias</button>
+    </nav>
+    <span id="estado" role="status"></span>
+    <button id="deshacer" title="Ctrl+Z">Deshacer</button>
+    <button id="guardar" class="fuerte" title="Ctrl+S">Guardar</button>
+</header>
+<main id="v-app"><iframe src="/gym/" title="La app" allow="autoplay; fullscreen"></iframe></main>
+<main id="v-rutina" hidden><div id="dias"></div><div id="detalle"></div></main>
+<main id="v-celular" hidden><div class="panel"></div></main>
+<main id="v-copias" hidden><div class="panel"></div></main>
+<datalist id="nombres"></datalist>
+<div id="aviso" role="alert" hidden></div>
+
+<script>
+'use strict';
+const MAIN_DAYS = 3; // los que llevan número en la app
+const $ = s => document.querySelector(s);
+const limpio = n => String(n || '').replace(/^Día \d+ – /, '');
+let rutina = [], rev = 0, revPersonal = 0, actual = {}, sel = 0, guardado = '[]', pasado = [], grupoUndo = null;
+
+// Crea elementos sin innerHTML: los nombres los escribe el usuario
+function el(tag, props = {}, ...hijos) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+        if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+        else if (k === 'class') e.className = v;
+        else if (k in e && k !== 'list') e[k] = v;
+        else e.setAttribute(k, v);
+    }
+    e.append(...hijos.filter(h => h !== null && h !== undefined));
+    return e;
+}
+let tAviso;
+function aviso(msg, ms = 4000) {
+    $('#aviso').textContent = msg; $('#aviso').hidden = false;
+    clearTimeout(tAviso); tAviso = setTimeout(() => $('#aviso').hidden = true, ms);
+}
+async function pedir(ruta, metodo = 'GET', body) {
+    let r;
+    try { r = await fetch('/local/' + ruta, { method: metodo, body: body === undefined ? undefined : JSON.stringify(body) }); }
+    catch { throw new Error('No se puede hablar con LHGym. ¿Cerraste la ventana negra?'); }
+    const j = await r.json();
+    if (!r.ok) throw Object.assign(new Error(j.error), { estado: r.status });
+    return j;
+}
+const conAviso = f => async (...a) => { try { return await f(...a); } catch (e) { aviso(e.message, 7000); } };
+
+const sinPendientes = () => { if (sucio()) throw new Error('Tenés cambios sin guardar en la rutina. Guardalos o deshacelos primero.'); };
+const sucio = () => JSON.stringify(rutina) !== guardado;
+function pintarEstado(txt) {
+    const s = sucio();
+    $('#estado').textContent = txt || (s ? 'Cambios sin guardar' : rutina.length ? 'Todo guardado' : '');
+    $('#estado').classList.toggle('pendiente', s);
+    $('#guardar').disabled = !s;
+    $('#deshacer').disabled = !pasado.length;
+    for (const id of ['#estado', '#guardar', '#deshacer']) $(id).hidden = $('#v-rutina').hidden && !s;
+}
+// Guarda el estado anterior para deshacer; escribir en un mismo campo cuenta como un solo paso
+function cambiar(f, grupo = null) {
+    if (!grupo || grupo !== grupoUndo) { pasado.push(JSON.stringify({ rutina, sel })); if (pasado.length > 100) pasado.shift(); }
+    grupoUndo = grupo;
+    f();
+    if (!grupo) pintar();
+    pintarEstado();
+}
+function deshacer() {
+    const p = pasado.pop();
+    if (!p) return;
+    ({ rutina, sel } = JSON.parse(p)); grupoUndo = null;
+    pintar(); pintarEstado();
+}
+
+async function cargar() {
+    const d = await pedir('rutina');
+    rutina = d.valor || []; rev = d.rev; revPersonal = d.revPersonal; actual = d.actual;
+    guardado = JSON.stringify(rutina); pasado = []; grupoUndo = null;
+    sel = Math.min(sel, Math.max(0, rutina.length - 1));
+    pintar(); pintarEstado();
+}
+async function guardar() {
+    if (!sucio()) return;
+    const listo = structuredClone(rutina);
+    for (const [i, d] of listo.entries()) {
+        if (!limpio(d.nombre).trim()) { sel = i; pintar(); throw new Error(`Al día ${i + 1} le falta el nombre`); }
+        d.dia = i + 1;
+        d.nombre = `Día ${i + 1} – ${limpio(d.nombre).trim()}`;
+        // Las filas que quedaron vacías no se guardan
+        d.ejercicios = d.ejercicios.filter(e => ('titulo' in e ? e.titulo : e.n).trim());
+        d.ejercicios.forEach(e => { if ('titulo' in e) e.titulo = e.titulo.trim(); else e.n = e.n.trim(); });
+    }
+    try { await pedir('rutina', 'PUT', { baseRev: rev, valor: listo }); }
+    catch (e) {
+        if (e.estado !== 409) throw e;
+        if (!confirm('La rutina cambió desde el celular mientras editabas.\n\nAceptar: guardar lo tuyo (lo del celular queda en Copias).\nCancelar: seguir editando sin guardar.')) return;
+        rev = (await pedir('rutina')).rev;
+        await pedir('rutina', 'PUT', { baseRev: rev, valor: listo });
+    }
+    await cargar();
+    aviso('✓ Guardado. El celular lo toma la próxima vez que abras la app en casa.');
+    actualizarApp();
+}
+
+// ── Arrastrar para ordenar (días y filas) ──
+let arrastre = null;
+function arrastrable(nodo, tipo, i, mover) {
+    const ag = nodo.querySelector('.agarre');
+    ag.onmousedown = () => nodo.draggable = true;
+    nodo.ondragstart = e => { arrastre = { tipo, i }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); };
+    nodo.ondragend = () => { nodo.draggable = false; arrastre = null; };
+    nodo.ondragover = e => { if (arrastre?.tipo === tipo) { e.preventDefault(); nodo.classList.add('encima'); } };
+    nodo.ondragleave = () => nodo.classList.remove('encima');
+    nodo.ondrop = e => {
+        e.preventDefault(); nodo.classList.remove('encima');
+        if (arrastre?.tipo === tipo && arrastre.i !== i) mover(arrastre.i, i);
+    };
+}
+const moverEn = (lista, de, a) => lista.splice(de < a ? a - 1 : a, 0, lista.splice(de, 1)[0]);
+
+function pintar() { pintarDias(); pintarDetalle(); }
+
+function pintarDias() {
+    const caja = $('#dias');
+    caja.replaceChildren(...rutina.map((d, i) => {
+        const n = d.ejercicios.filter(e => 'n' in e).length;
+        const nodo = el('div', { class: 'dia', tabIndex: 0, role: 'button', onclick: () => { sel = i; pintar(); },
+            onkeydown: e => {
+                if (e.key === 'Enter') { sel = i; pintar(); }
+                // Alt + flechas: mover con el teclado
+                const a = e.altKey && { ArrowUp: i - 1, ArrowDown: i + 1 }[e.key];
+                if (a !== undefined && a !== false && a >= 0 && a < rutina.length) {
+                    e.preventDefault();
+                    cambiar(() => { [rutina[i], rutina[a]] = [rutina[a], rutina[i]]; sel = a; });
+                    caja.children[a].focus();
+                }
+            } },
+            el('span', { class: 'agarre', title: 'Arrastrar para ordenar' }, '⠿'),
+            el('span', { class: 'num' + (i < MAIN_DAYS ? '' : ' vacio') }, i < MAIN_DAYS ? String(i + 1) : ''),
+            el('span', { class: 'nom' }, limpio(d.nombre) || 'Sin nombre', el('small', {}, `${n} ejercicio${n === 1 ? '' : 's'}`)));
+        nodo.setAttribute('aria-current', i === sel);
+        arrastrable(nodo, 'dia', i, (de, a) => cambiar(() => {
+            const elegido = rutina[sel]; moverEn(rutina, de, a); sel = rutina.indexOf(elegido);
+        }));
+        return nodo;
+    }), el('button', { onclick: () => {
+        cambiar(() => { rutina.push({ dia: rutina.length + 1, nombre: '', musculos: '', ejercicios: [] }); sel = rutina.length - 1; });
+        $('#dia-nombre').focus();
+    } }, '+ Agregar día'));
+}
+
+function textoUsado(n) {
+    const a = actual[n];
+    if (!a || !(a.sets || a.reps || a.weight)) return '';
+    const series = [a.sets, a.reps].filter(Boolean).join('×');
+    const peso = a.weight ? `${a.weight}${a.weight2 ? ' + ' + a.weight2 : ''} kg` : '';
+    return [series, peso].filter(Boolean).join(' · ');
+}
+
+function pintarDetalle() {
+    const caja = $('#detalle'), d = rutina[sel];
+    if (!d) {
+        caja.replaceChildren(el('div', { class: 'vacia' },
+            el('p', {}, 'Todavía no hay ninguna rutina en la compu.'),
+            el('p', {}, 'Podés importar un backup de la app, vincular el celular, o agregar un día y armarla de cero.'),
+            botonImportar()));
+        return;
+    }
+    const nuevo = (item, en = d.ejercicios.length) => {
+        cambiar(() => d.ejercicios.splice(en, 0, item));
+        caja.querySelectorAll('.fila:not(.titulos)')[en].querySelector('input').focus();
+    };
+    const campo = (o, k, i, extra) => el('input', { value: o[k] || '', autocomplete: 'off', ...extra,
+        oninput: e => { const v = e.target.value; cambiar(() => o[k] = v, `${sel}.${i}.${k}`); extra?.alCambiar?.(v); },
+        onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); nuevo({ n: '', s: '', p: '' }, i + 1); } } });
+
+    const filas = d.ejercicios.map((it, i) => {
+        const grupo = 'titulo' in it;
+        const ag = el('span', { class: 'agarre', title: 'Arrastrar para ordenar' }, '⠿');
+        const acc = el('span', { class: 'acciones' },
+            grupo ? null : el('button', { class: 'icono', title: 'Duplicar', 'aria-label': 'Duplicar', onclick: () => cambiar(() => {
+                const c = structuredClone(it); delete c.uid; d.ejercicios.splice(i + 1, 0, c);
+            }) }, '⧉'),
+            el('button', { class: 'icono', title: 'Borrar', 'aria-label': 'Borrar', onclick: () => cambiar(() => d.ejercicios.splice(i, 1)) }, '✕'));
+        let fila;
+        if (grupo) fila = el('div', { class: 'fila grupo' }, ag, campo(it, 'titulo', i, { placeholder: 'Grupo muscular', 'aria-label': 'Grupo muscular' }), acc);
+        else {
+            const usado = el('span', { class: 'usado' }, textoUsado(it.n));
+            fila = el('div', { class: 'fila' }, ag,
+                campo(it, 'n', i, { placeholder: 'Ejercicio', list: 'nombres', 'aria-label': 'Ejercicio', alCambiar: v => usado.textContent = textoUsado(v) }),
+                campo(it, 's', i, { placeholder: '4x10', 'aria-label': 'Series y repeticiones' }),
+                campo(it, 'p', i, { placeholder: '20kg', 'aria-label': 'Peso' }),
+                campo(it, 'url', i, { placeholder: 'https://…', 'aria-label': 'Link al video' }), usado, acc);
+        }
+        arrastrable(fila, 'fila', i, (de, a) => cambiar(() => moverEn(d.ejercicios, de, a)));
+        return fila;
+    });
+
+    caja.replaceChildren(
+        el('div', { class: 'cab' },
+            el('label', {}, 'Nombre del día', el('input', { id: 'dia-nombre', value: limpio(d.nombre), placeholder: 'Empuje (Push)',
+                oninput: e => { const v = e.target.value; cambiar(() => d.nombre = v, `${sel}.nombre`); pintarDias(); } })),
+            el('label', {}, 'Músculos, separados por coma', el('input', { value: d.musculos || '', placeholder: 'Pecho, Hombros, Tríceps',
+                oninput: e => { const v = e.target.value; cambiar(() => d.musculos = v, `${sel}.musculos`); } })),
+            el('span', {},
+                el('button', { onclick: () => cambiar(() => {
+                    const c = structuredClone(d); delete c.uid; c.ejercicios.forEach(x => delete x.uid);
+                    c.nombre = limpio(c.nombre) + ' (copia)'; rutina.push(c); sel = rutina.length - 1;
+                }) }, 'Duplicar'), ' ',
+                el('button', { onclick: () => { cambiar(() => { rutina.splice(sel, 1); sel = Math.max(0, sel - 1); }); aviso('Día borrado. Con Deshacer vuelve.'); } }, 'Borrar día'))),
+        d.ejercicios.length ? el('div', { class: 'fila titulos' }, ...['', 'Ejercicio', 'Series x reps', 'Peso', 'Video', 'Lo último que hiciste', ''].map(t => el('span', {}, t))) : '',
+        ...filas,
+        el('div', { class: 'pie' },
+            el('button', { onclick: () => nuevo({ n: '', s: '', p: '' }) }, '+ Ejercicio'),
+            el('button', { onclick: () => nuevo({ titulo: '' }) }, '+ Grupo muscular')));
+
+    const nombres = new Set([...rutina.flatMap(x => x.ejercicios.map(e => e.n).filter(Boolean)), ...Object.keys(actual)]);
+    $('#nombres').replaceChildren(...[...nombres].sort((a, b) => a.localeCompare(b)).map(n => el('option', { value: n })));
+}
+
+function botonImportar() {
+    const inp = el('input', { type: 'file', accept: '.json', hidden: true, onchange: conAviso(async () => {
+        const f = inp.files[0]; inp.value = '';
+        if (!f) return;
+        sinPendientes();
+        let obj;
+        try { obj = JSON.parse(await f.text()); } catch { throw new Error('Ese archivo no es un JSON válido'); }
+        if (rutina.length && !confirm('El backup reemplaza la rutina y los datos guardados en la compu. Lo actual queda en Copias. ¿Seguir?')) return;
+        const r = await pedir('importar', 'POST', obj);
+        sel = 0; await cargar(); ver('rutina');
+        aviso(`✓ Importado: ${r.dias} días${r.personal ? ', con pesos y días finalizados' : ''}`);
+    }) });
+    return el('span', {}, el('button', { class: 'fuerte', onclick: () => inp.click() }, 'Importar backup'), inp);
+}
+
+// ── Celular ──
+const cuando = iso => iso ? new Date(iso).toLocaleString('es-AR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'nunca';
+async function pintarCelular() {
+    const i = await pedir('info');
+    const reales = i.direcciones.filter(d => !d.virtual);
+    const dirs = reales.length ? reales : i.direcciones;
+    $('#v-celular .panel').replaceChildren(
+        ...(i.apk && dirs.length ? [el('div', { class: 'caja' }, el('h2', {}, 'Instalar la app'),
+            el('p', {}, 'Con el celular en el mismo wifi, abrí esta dirección en Chrome y tocá el archivo que se descarga:'),
+            el('div', { class: 'dir' }, `http://${dirs[0].ip}:${i.puerto}/app`))] : []),
+        el('div', { class: 'caja' }, el('h2', {}, 'Vincular el celular'),
+            el('p', {}, 'Con el celular en el mismo wifi, abrí la app, entrá a Ajustes > Computadora y cargá estos dos datos.'),
+            el('p', {}, 'Dirección'),
+            ...(dirs.length ? dirs.map(d => el('div', { class: 'dir' }, `${d.ip}:${i.puerto} `, el('small', { class: 'usado' }, d.nombre))) : ['La compu no está conectada a ninguna red.']),
+            el('p', { style: 'margin-top:16px' }, 'Código'),
+            i.codigo ? el('div', {}, el('div', { class: 'codigo' }, i.codigo.valor), el('p', {}, `Sirve una sola vez, hasta las ${new Date(i.codigo.vence).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}.`))
+                : el('button', { class: 'fuerte', onclick: conAviso(async () => { await pedir('codigo', 'POST'); await pintarCelular(); }) }, 'Generar código')),
+        el('div', { class: 'caja' }, el('h2', {}, 'Celulares vinculados'),
+            ...(i.equipos.length ? i.equipos.map(e => el('div', { class: 'renglon' },
+                el('span', {}, `${e.nombre} · última vez: ${cuando(e.ultima)}`),
+                el('button', { onclick: conAviso(async () => {
+                    if (!confirm(`¿Desvincular ${e.nombre}? No se borra nada, pero deja de sincronizar.`)) return;
+                    await pedir('equipo?id=' + encodeURIComponent(e.id), 'DELETE'); await pintarCelular();
+                }) }, 'Desvincular'))) : [el('p', {}, 'Todavía no hay ninguno.')])));
+}
+async function pintarCopias() {
+    const [i, lista] = await Promise.all([pedir('info'), pedir('copias')]);
+    const que = { rutina: 'Rutina', personal: 'Pesos e historial' };
+    $('#v-copias .panel').replaceChildren(
+        el('div', { class: 'caja' }, el('h2', {}, 'Importar un backup'),
+            el('p', {}, 'El archivo gym_backup que exporta la app.'), botonImportar()),
+        el('div', { class: 'caja' }, el('h2', {}, 'Copias guardadas'),
+            el('p', {}, `Se guarda una por cada cambio, en ${i.carpeta}`),
+            ...lista.map(c => el('div', { class: 'renglon' },
+                el('span', {}, `${que[c.doc]} · ${c.fecha}`, el('small', { class: 'usado' }, c.descartada ? '  (descartada al sincronizar)' : c.rev === i.docs[c.doc].rev ? '  (la actual)' : '')),
+                c.rev === i.docs[c.doc].rev && !c.descartada ? null : el('button', { onclick: conAviso(async () => {
+                    sinPendientes();
+                    if (!confirm(`¿Volver a esta copia de ${que[c.doc].toLowerCase()}? Lo actual también queda guardado en Copias.`)) return;
+                    await pedir('restaurar', 'POST', { archivo: c.archivo }); await cargar(); await pintarCopias(); aviso('✓ Copia restaurada');
+                }) }, 'Restaurar')))));
+}
+
+// La app de al lado: que tome ya lo que cambió en el editor
+const actualizarApp = () => $('#v-app iframe').contentWindow?.LHSync?.sincronizar().catch(() => {});
+// Si llegaron cambios y acá no hay nada sin guardar, se actualiza solo
+async function refrescar() {
+    if (sucio()) return;
+    const { docs } = await pedir('info');
+    if (docs.rutina.rev !== rev || docs.personal.rev !== revPersonal) await cargar();
+}
+
+const ver = conAviso(async v => {
+    document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === v));
+    document.querySelectorAll('main').forEach(m => m.hidden = m.id !== 'v-' + v);
+    pintarEstado();
+    if (v === 'app') actualizarApp();
+    if (v === 'rutina') await refrescar();
+    if (v === 'celular') await pintarCelular();
+    if (v === 'copias') await pintarCopias();
+});
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => ver(b.dataset.v));
+$('#guardar').onclick = conAviso(guardar);
+$('#deshacer').onclick = deshacer;
+addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    if (e.key === 's') { e.preventDefault(); conAviso(guardar)(); }
+    if (e.key === 'z' && !e.shiftKey) { e.preventDefault(); deshacer(); }
+});
+addEventListener('beforeunload', e => { if (sucio()) e.preventDefault(); });
+addEventListener('focus', conAviso(async () => {
+    await refrescar();
+    if (!$('#v-celular').hidden) await pintarCelular();
+}));
+conAviso(cargar)();
+</script>
+</body>
+</html>

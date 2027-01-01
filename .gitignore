@@ -1,0 +1,5 @@
+node_modules/
+celular/www/
+capturas/
+*.p12
+*.apk
