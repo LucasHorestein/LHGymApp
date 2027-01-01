@@ -133,6 +133,20 @@
         imprimir: (html, nombre) => plugin('Imprimir').imprimir({ html, nombre })
     } : null;
 
+    if (nativa) {
+        // "Atrás" de Android: se maneja acá porque el WebView saltea los pasos del
+        // historial que no vinieron de un toque. En el inicio nunca cierra la app.
+        plugin('App').addListener('backButton', () => {
+            if (!document.getElementById('sync-modal')) history.back();
+        });
+        const pintarBarras = () => {
+            const claro = document.documentElement.getAttribute('data-theme') === 'light';
+            plugin('Barras').pintar({ color: claro ? '#f2ebe1' : '#0d0a07', claro }).catch(e => console.warn('Barras', e));
+        };
+        new MutationObserver(pintarBarras).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+        pintarBarras();
+    }
+
     // La página publicada (https) no puede hablar con una compu por http: ahí no se ofrece
     const disponible = nativa || location.protocol === 'http:';
     if (!disponible) return;

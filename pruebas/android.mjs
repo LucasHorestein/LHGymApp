@@ -54,12 +54,12 @@ try {
     adb('shell', 'am', 'start', '-W', '-n', `${APP}/.MainActivity`);
     let js = await conectar();
     assert.equal(await js('!!LHNativa'), true);
-    foto('1-inicio');
+    await esperar(1500); foto('1-inicio');
 
     // Vincular y traer todo (10.0.2.2 es la compu vista desde el emulador)
     const { valor: codigo } = await local('codigo', 'POST');
     await js(`openSettings(); await new Promise(r => setTimeout(r, 500)); document.getElementById('sync-section').scrollIntoView({ block: 'center' })`);
-    foto('2-ajustes');
+    await esperar(1500); foto('2-ajustes');
     assert.equal(await js(`await LHSync.vincular('10.0.2.2:8090', '${codigo}'); await LHSync.sincronizar({ manual: true })`), 'ok');
     assert.equal(await js(`getExData()['Press ñandú'].weight`), '25');
     await esperar(2500); // se recarga sola
@@ -75,7 +75,7 @@ try {
 
     // Entrenar en el celular -> llega solo a la compu
     await js(`openWorkout(1); await new Promise(r => setTimeout(r, 500)); document.querySelector('.series-check').click()`);
-    foto('4-dia');
+    await esperar(1200); foto('4-dia');
     const antes = (await local('info')).docs.personal.rev;
     await js(`document.getElementById('finish-day-btn').click()`);
     await hasta('el entrenamiento llega a la compu', async () => (await local('info')).docs.personal.rev > antes, 20);
@@ -93,6 +93,9 @@ try {
     adb('shell', 'input', 'keyevent', '4');
     await esperar(1000);
     assert.match(adb('shell', 'dumpsys', 'activity', 'activities'), new RegExp(`ResumedActivity.*${APP}`));
+
+    await js(`applyTheme('light', false); renderDashboard()`);
+    await esperar(1500); foto('7-claro');
 
     // Exportar y PDF abren las pantallas del sistema
     const arriba = () => (adb('shell', 'dumpsys', 'activity', 'activities').match(/ResumedActivity.*/g) || []).join('\n');
