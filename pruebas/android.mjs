@@ -71,8 +71,8 @@ try {
         adb('shell', 'input', 'tap', String((x1 + x2) >> 1), String((y1 + y2) >> 1));
     }
     assert.equal(await js('await vinculando'), 'ok');
-    assert.equal(await js('await LHSync.sincronizar({ manual: true })'), 'ok');
-    assert.equal(await js(`getExData()['Press ñandú'].weight`), '25');
+    // En un solo paso: después de traer los datos la página se recarga sola
+    assert.equal(await js(`await LHSync.sincronizar({ manual: true }) + ' ' + getExData()['Press ñandú'].weight`), 'ok 25');
     await esperar(2500); // se recarga sola
     js = await conectar();
     foto('3-sincronizado');
