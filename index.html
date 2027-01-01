@@ -6347,8 +6347,8 @@ ${rows}
         }
 
 
-        // En la app Android los archivos vienen adentro: no hace falta service worker
-        if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) {
+        // En la app Android los archivos vienen adentro, y en la compu los da su servidor
+        if ('serviceWorker' in navigator && !window.LHCompu && !window.Capacitor?.isNativePlatform?.()) {
             // Ruta relativa: en GitHub Pages la app vive en /LHGymApp/, no en la raíz
             navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
                 // La app instalada se retoma desde memoria sin recargar: al volver al

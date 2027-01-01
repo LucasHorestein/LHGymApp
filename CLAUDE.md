@@ -7,7 +7,7 @@ PWA personal para seguir rutinas de gimnasio (días, grupos musculares, ejercici
 - `index.html`: toda la app (~5100 líneas). CSS en el `<style>` principal y JS en el `<script>` principal, al final del archivo.
 - `sw.js`: service worker con rutas relativas (la app vive en `/LHGymApp/`). La página se pide primero a la red (3 s de límite, si no, caché) y el resto es cache-first. **Igual subir `CACHE` (`gym-vNN`) en cada publicación** para refrescar los assets. Cuando el usuario dice "no veo el cambio", revisar esto primero.
 - `sync.js`: sincronización con la compu y adaptaciones a la app Android (`LHNativa`: compartir archivos, imprimir). Se carga después del script principal. En la página publicada (https) no se activa.
-- `compu/`: servidor de la compu (`servidor.mjs`, Node sin dependencias) y editor de rutinas (`editor.html`). Se abre con `LHGym.bat`.
+- `compu/`: servidor de la compu (`servidor.mjs`, Node sin dependencias) y ventana con pestañas (`editor.html`): **App** (la misma app del celular, en un marco, servida en `/gym/` con `window.LHCompu`), Editar rutina, Celular y Copias. Se abre con `LHGym.bat`.
 - `celular/`: proyecto Android (Capacitor). Usa los mismos archivos web: `npm run android` los copia. No editar `celular/www`.
 - `pruebas/`: `node --test pruebas/sync.test.mjs` (lógica y servidor) y `android.mjs` (emulador, corre en GitHub).
 - `manifest.json`, `icon.png`, `pelota.png`: assets de la PWA (el ícono/logo es la pelota).
@@ -22,7 +22,7 @@ PWA personal para seguir rutinas de gimnasio (días, grupos musculares, ejercici
 
 ## Sincronización celular y compu
 - El celular guarda todo localmente y sincroniza al abrir la app o volver al inicio, si encuentra la compu en el wifi. Nunca dentro de un día.
-- Dos documentos con número de revisión: `rutina` y `personal` (data, logs, historial, config). La compu solo edita la rutina. Si un documento cambió de los dos lados se pregunta, y lo descartado queda en Copias. Una app recién instalada nunca pisa a la compu.
+- Dos documentos con número de revisión: `rutina` y `personal` (data, logs, historial, config). La app de la compu es un vinculado más (sin código) y usa el mismo camino. Si `personal` cambió de los dos lados, `mezclar()` lo combina a partir de la última versión en común (marcar series le gana a solo mirar un día, que también guarda); solo se pregunta si el mismo dato cambió distinto, o si chocó la rutina. Lo descartado queda en Copias. Una app recién instalada nunca pisa a la compu.
 - Cada día y ejercicio tiene un `uid` fijo: `acomodar()` lo usa para que pesos, ✓ e historial sigan a su día y ejercicio cuando la rutina cambia. Si se agrega un dato que dependa del número de día o del nombre, hay que sumarlo ahí.
 - `gym_sync` (vínculo con la clave) no va en el backup.
 - Los datos viven fuera del repo, en `C:\Users\horestein\LHGymDatos` (con `copias/`). **El repo es público: nunca subir datos ni la firma.**

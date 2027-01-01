@@ -3,7 +3,8 @@
 // encuentra en el wifi. Hay dos documentos, cada uno con su número de revisión:
 //   rutina    gym_routine_structure_v8
 //   personal  gym_data, gym_logs, gym_history, gym_config
-// Si un documento cambió de los dos lados, se pregunta; lo descartado queda en la compu.
+// Si un documento cambió de los dos lados, se combina (personal) o se pregunta; lo
+// descartado queda en la compu. La app abierta en la compu (LHCompu) usa este mismo camino.
 (function (raiz) {
     'use strict';
 
@@ -113,7 +114,59 @@
         return revBase !== null && revBase !== undefined && limpio ? 'bajar' : 'conflicto';
     }
 
-    const puro = { hash, ponerIds, mapaDe, acomodar, decidir };
+    // ── Combinar lo que cambió de los dos lados, a partir de la última versión en común ──
+    const vacio = x => x === undefined || x === null || x === '' || x === false || x === 0 ||
+        (typeof x === 'object' && Object.values(x).every(vacio));
+    // Texto comparable: no importa el orden de las claves, ni lo vacío, ni la fecha de guardado
+    // (la app vuelve a guardar los ejercicios con solo entrar a un día)
+    function canon(x) {
+        if (Array.isArray(x)) return '[' + x.map(canon).join() + ']';
+        if (x && typeof x === 'object') return '{' + Object.keys(x).filter(k => k !== 'fecha' && k !== 'id' && !vacio(x[k])).sort().map(k => k + ':' + canon(x[k])).join() + '}';
+        return JSON.stringify(x) ?? '';
+    }
+    const parecido = (a, b) => (vacio(a) && vacio(b)) || canon(a) === canon(b);
+
+    const SERIES = ['sets', 'reps', 'reps2', 'combined', 'comboFalloA', 'comboFalloB', 'falloData', 'comboData', 'completed', 'completedDia', 'completedAt'];
+
+    // Devuelve null si el mismo dato se cambió distinto en los dos lados: ahí decide el usuario
+    function mezclar(base, aca, alla) {
+        let choque = false;
+        const claves = (...os) => [...new Set(os.flatMap(o => Object.keys(o || {})))];
+        const exacto = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+        const porClave = (b, x, y, resolver, mismo = parecido) => {
+            const r = {};
+            for (const k of claves(x, y)) {
+                const v = mismo(x[k], b[k]) ? (mismo(y[k], b[k]) && x[k] !== undefined ? x[k] : y[k])
+                    : mismo(y[k], b[k]) || mismo(x[k], y[k]) ? x[k] : resolver(b[k], x[k], y[k]);
+                if (v !== undefined) r[k] = v;
+            }
+            return r;
+        };
+        const ejercicio = (b, x, y) => {
+            if (!x || !y) return x || y; // borrado de un lado y usado del otro: queda
+            // Entrenar (marcar series) le gana a solo mirar o editar; si no, lo más nuevo
+            const nueva = s => s.completedAt && s.completedAt !== (b && b.completedAt) ? s.completedAt : '';
+            const gana = nueva(x) > nueva(y) ? 'x' : nueva(y) > nueva(x) ? 'y' : '';
+            const r = porClave(b || {}, x, y, (_, vx, vy) => { if (!gana) choque = true; return gana === 'y' ? vy : vx; });
+            // Las series van juntas: no se mezclan las de un lado con las del otro
+            if (gana) for (const k of SERIES) { const v = (gana === 'x' ? x : y)[k]; if (v === undefined) delete r[k]; else r[k] = v; }
+            return r;
+        };
+        const r = {
+            gym_data: porClave(base.gym_data, aca.gym_data, alla.gym_data, ejercicio),
+            gym_logs: porClave(base.gym_logs, aca.gym_logs, alla.gym_logs, (_, x, y) => !x || !y ? x || y : x > y ? x : y),
+            gym_config: porClave(base.gym_config || {}, aca.gym_config || {}, alla.gym_config || {}, (_, x) => x, exacto) // acá un "no" es una elección, no un vacío
+        };
+        // Historial: una sesión está si se agregó en algún lado y no se borró en ninguno.
+        // Igual que en la app, hay una por día de rutina y fecha
+        const sesiones = l => Object.fromEntries(l.map(s => [String(s.fecha).slice(0, 10) + '#' + (s.dayName || s.dia), { ...s, _f: s.fecha }]));
+        r.gym_history = Object.values(porClave(sesiones(base.gym_history), sesiones(aca.gym_history), sesiones(alla.gym_history),
+            (_, x, y) => !x || !y ? x || y : x._f >= y._f ? x : y))
+            .map(({ _f, ...s }) => s).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+        return choque ? null : { gym_data: r.gym_data, gym_logs: r.gym_logs, gym_history: r.gym_history, gym_config: r.gym_config };
+    }
+
+    const puro = { hash, ponerIds, mapaDe, acomodar, decidir, mezclar };
     if (typeof module !== 'undefined' && module.exports) { module.exports = puro; return; }
     if (typeof document === 'undefined') { raiz.LHSyncPuro = puro; return; }
 
@@ -149,6 +202,7 @@
 
     // La página publicada (https) no puede hablar con una compu por http: ahí no se ofrece
     const disponible = nativa || location.protocol === 'http:';
+    const enCompu = !!raiz.LHCompu; // la abrió el servidor de la compu
     if (!disponible) return;
 
     // ── Comunicación ──
@@ -188,6 +242,7 @@
     // Busca la compu en las direcciones conocidas. Antes de mandarle la clave comprueba
     // que sea la propia: en otro wifi puede haber otro equipo con la misma dirección.
     async function encontrar(v) {
+        if (enCompu) return location.origin;
         const puerto = new URL(v.url).port || '80';
         const urls = [...new Set([v.url, ...(v.ips || []).map(ip => `http://${ip}:${puerto}`), `http://${v.compu}.local:${puerto}`])];
         const probar = async url => {
@@ -273,14 +328,31 @@
             accion[d] = h === inicio[d] ? 'nada' : 'subir';
         }
 
+        // Entrenamientos cambiados de los dos lados: se combinan si no se pisan
+        let combinado = null;
+        if (accion.personal === 'conflicto' && v.revs.personal && accion.rutina !== 'conflicto') {
+            const traer = ruta => pedir('GET', `${url}/api/doc/${ruta}`, { clave, ms: 60000 });
+            const base = await traer('personal?rev=' + v.revs.personal).catch(e => { if (e.estado === 404) return null; throw e; });
+            if (base) {
+                const [alla, dr] = await Promise.all([traer('personal'), accion.rutina === 'bajar' ? traer('rutina') : null]);
+                const rutina = dr ? normalizeRoutine(dr.valor).days : loc.rutina;
+                const llevar = ({ mapa, ...p }, m) => acomodar({ gym_data: p.gym_data || {}, gym_logs: p.gym_logs || {}, gym_history: p.gym_history || [], gym_config: p.gym_config || {} }, m, rutina);
+                const r = mezclar(llevar(base.valor, base.valor.mapa), llevar(loc.personal, mapaDe(loc.rutina)), llevar(alla.valor, alla.valor.mapa));
+                if (r) { combinado = { rev: alla.rev, valor: { ...r, mapa: mapaDe(rutina) } }; accion.personal = 'bajar'; }
+            }
+        }
+
         const choque = Object.keys(accion).filter(d => accion[d] === 'conflicto');
         if (choque.length) {
             let gana = preferencia || (sinUso(loc) ? 'compu' : null);
             if (!gana) {
                 if (pospuesto && !manual) return 'pospuesto';
                 const que = choque.length === 2 ? 'La rutina y los entrenamientos no son iguales' : choque[0] === 'rutina' ? 'La rutina no es igual' : 'Los entrenamientos no son iguales';
-                gana = await elegir(`${que} en la compu y en el celular. ¿Qué dejo en los dos lados? Lo otro queda guardado en la compu, en Copias.`,
-                    [['Lo del celular', 'celular'], ['Lo de la compu', 'compu'], ['Ahora no', null]]);
+                gana = enCompu
+                    ? await elegir(`${que} acá y en lo último que mandó el celular. ¿Qué dejo en los dos lados? Lo otro queda en Copias.`,
+                        [['Lo del celular', 'compu'], ['Lo que cambié acá', 'celular'], ['Ahora no', null]])
+                    : await elegir(`${que} en la compu y en el celular. ¿Qué dejo en los dos lados? Lo otro queda guardado en la compu, en Copias.`,
+                        [['Lo del celular', 'celular'], ['Lo de la compu', 'compu'], ['Ahora no', null]]);
                 if (!gana) { pospuesto = true; return 'pospuesto'; }
             }
             for (const d of choque) {
@@ -293,7 +365,7 @@
         if (bajarR || bajarP) {
             const [dr, dp] = await Promise.all([
                 bajarR ? pedir('GET', url + '/api/doc/rutina', { clave, ms: 60000 }) : null,
-                bajarP ? pedir('GET', url + '/api/doc/personal', { clave, ms: 60000 }) : null
+                combinado || (bajarP ? pedir('GET', url + '/api/doc/personal', { clave, ms: 60000 }) : null)
             ]);
             // Mientras bajaba pudo cambiar algo acá: no se pisa, se reintenta después
             const ahora = docsLocales();
@@ -305,7 +377,7 @@
             const personal = acomodar(base, mapa, rutina);
             if (bajarR) { v.revs.rutina = dr.rev; v.hashes.rutina = hash(rutina); }
             // Si al acomodar cambió algo, queda como pendiente y se sube abajo
-            if (bajarP) { v.revs.personal = dp.rev; v.hashes.personal = hash(base); }
+            if (bajarP) { v.revs.personal = dp.rev; v.hashes.personal = combinado ? null : hash(base); }
             if (!writeKeysAtomically({ gym_routine_structure_v8: rutina, ...personal, gym_sync: v })) {
                 throw new Error('No entra en la memoria del celular. Optimizá las fotos e intentá de nuevo');
             }
@@ -319,6 +391,9 @@
             }
             renderDashboard();
         }
+
+        // La compu todavía no tiene nada: la app de la compu no sube la rutina de fábrica
+        if (enCompu && !revs.rutina && sinUso(loc)) return 'vacia';
 
         const fin = docsLocales();
         for (const d of ['rutina', 'personal']) {
@@ -334,14 +409,14 @@
         v.ultima = new Date().toISOString();
         guardarVinculo(v);
         ultimoOk = Date.now(); pospuesto = false;
-        if (bajarP) { showToast('✓ Datos traídos de la compu'); setTimeout(() => location.reload(), 900); }
-        else if (bajarR) showToast('✓ Rutina actualizada desde la compu', 3000);
+        if (bajarP) { showToast(combinado ? '✓ Se sumaron los cambios de los dos lados' : enCompu ? '✓ Actualizado' : '✓ Datos traídos de la compu'); setTimeout(() => location.reload(), 900); }
+        else if (bajarR) showToast(enCompu ? '✓ Rutina actualizada' : '✓ Rutina actualizada desde la compu', 3000);
         return 'ok';
     }
 
     // Automática: en silencio si no encuentra la compu (es lo normal fuera de casa)
     let tPronto = null;
-    function pronto(ms = 2500) {
+    function pronto(ms = enCompu ? 300 : 2500) {
         if (!leerVinculo()) return;
         clearTimeout(tPronto);
         tPronto = setTimeout(async () => {
@@ -371,10 +446,20 @@
         guardarVinculo({ url, ips: [], id: r.id, equipo: r.equipo, clave: r.clave, compu: r.compu, revs: { rutina: null, personal: null }, hashes: {}, ultima: null });
     }
 
+    // La app de la compu se vincula sola: el servidor solo le da la clave a esta misma compu
+    async function vincularCompu() {
+        const r = await pedir('POST', location.origin + '/local/app');
+        const v = leerVinculo();
+        if (v && v.id === r.id && v.clave === r.clave) return;
+        const sigue = v && v.id === r.id;
+        guardarVinculo({ url: location.origin, ips: [], id: r.id, equipo: r.equipo, clave: r.clave, compu: r.compu,
+            revs: sigue ? v.revs : { rutina: null, personal: null }, hashes: sigue ? v.hashes : {}, ultima: null });
+    }
+
     // ── Ajustes > Computadora ──
     function pintarAjustes() {
         const caja = document.getElementById('sync-settings');
-        if (!caja) return;
+        if (!caja || enCompu) return;
         document.getElementById('sync-section').style.display = '';
         const v = leerVinculo();
         const boton = (txt, fn) => {
@@ -430,4 +515,23 @@
 
     raiz.LHSync = { sincronizar, pronto, vincular, pintarAjustes };
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pronto(800); });
+    if (enCompu) {
+        // Mantener apretado y arrastrar los días responden al dedo: acá, al mouse
+        let tocado = null;
+        const comoDedo = tipo => e => {
+            if (tipo === 'touchstart') tocado = e.button === 0 && e.target.closest && e.target.closest('#dashboard-view .card') ? e.target : null;
+            if (!tocado) return;
+            const t = new Touch({ identifier: 1, target: tocado, clientX: e.clientX, clientY: e.clientY });
+            const fin = tipo === 'touchend';
+            tocado.dispatchEvent(new TouchEvent(tipo, { bubbles: true, cancelable: true, touches: fin ? [] : [t], changedTouches: [t] }));
+            if (fin) tocado = null;
+        };
+        document.addEventListener('mousedown', comoDedo('touchstart'));
+        document.addEventListener('mousemove', comoDedo('touchmove'));
+        document.addEventListener('mouseup', comoDedo('touchend'));
+        // Queda abierta mucho tiempo: cada 20 s mira si el celular mandó algo
+        const mirar = () => vincularCompu().then(() => pronto(0)).catch(e => console.warn('Compu', e));
+        addEventListener('load', () => setTimeout(mirar, 200));
+        setInterval(() => { if (document.visibilityState === 'visible') mirar(); }, 20000);
+    }
 })(typeof window !== 'undefined' ? window : globalThis);

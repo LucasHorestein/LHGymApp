@@ -1,8 +1,9 @@
 // Servidor de LHGym para la compu: guarda la rutina y los entrenamientos, hace
 // copias con fecha y sirve el editor de rutinas. Sin dependencias (solo Node).
 //
-//  /            editor (solo desde esta misma compu)
-//  /local/*     lo que usa el editor (solo desde esta misma compu)
+//  /            ventana con la app y el editor (solo desde esta misma compu)
+//  /gym/        la app, con los mismos archivos que el celular (ídem)
+//  /local/*     lo que usa esa ventana (solo desde esta misma compu)
 //  /app         baja el APK (cualquiera en el wifi: no tiene datos adentro)
 //  /api/*       lo que usa el celular (con la clave que recibe al vincularse)
 import http from 'node:http';
@@ -201,13 +202,19 @@ async function api(req, res, url) {
     const eq = equipoDe(req);
     if (!eq) throw new ErrorHttp(401, 'Este celular no está vinculado');
     if (ruta === '/api/estado' && req.method === 'GET') {
-        eq.ultima = new Date().toISOString();
-        guardarConfig();
+        if (!eq.compu) { eq.ultima = new Date().toISOString(); guardarConfig(); }
         return responder(res, 200, { revs: Object.fromEntries(DOCS.map(d => [d, docs[d].rev])), ips: direcciones().map(x => x.ip) });
     }
     const m = /^\/api\/doc\/(\w+)$/.exec(ruta);
     if (m && DOCS.includes(m[1])) {
-        if (req.method === 'GET') return responder(res, 200, docs[m[1]]);
+        if (req.method === 'GET') {
+            // Con ?rev= da una versión anterior: sirve para combinar cambios de los dos lados
+            const rev = Number(url.searchParams.get('rev') || docs[m[1]].rev);
+            if (rev === docs[m[1]].rev) return responder(res, 200, docs[m[1]]);
+            const c = listarCopias().find(x => x.doc === m[1] && !x.descartada && x.rev === rev);
+            if (!c) throw new ErrorHttp(404, 'Esa versión ya no está');
+            return responder(res, 200, leer(path.join(COPIAS, c.archivo), null));
+        }
         if (req.method === 'PUT') return responder(res, 200, { rev: guardarConBase(m[1], await cuerpo(req), eq.nombre) });
     }
     // Lo que se descarta en un conflicto igual queda guardado
@@ -250,9 +257,19 @@ async function local(req, res, url) {
             compu: os.hostname(), puerto: PUERTO, carpeta: DATOS, direcciones: direcciones(),
             apk: fs.existsSync(rutaApk),
             codigo: codigo && Date.now() < codigo.vence ? { valor: codigo.valor, vence: codigo.vence } : null,
-            equipos: config.equipos.map(({ clave, ...e }) => e),
+            equipos: config.equipos.filter(e => !e.compu).map(({ clave, ...e }) => e),
             docs: Object.fromEntries(DOCS.map(d => [d, { rev: docs[d].rev, fecha: docs[d].fecha, origen: docs[d].origen }]))
         });
+    }
+    // La app abierta en esta compu se vincula sin código
+    if (ruta === '/local/app' && metodo === 'POST') {
+        let eq = config.equipos.find(e => e.compu);
+        if (!eq) {
+            eq = { id: crypto.randomBytes(6).toString('hex'), clave: crypto.randomBytes(32).toString('hex'), nombre: 'Compu', compu: true, desde: new Date().toISOString(), ultima: null };
+            config.equipos.push(eq);
+            guardarConfig();
+        }
+        return responder(res, 200, { id: config.id, equipo: eq.id, clave: eq.clave, compu: os.hostname() });
     }
     if (ruta === '/local/codigo' && metodo === 'POST') {
         codigo = { valor: String(crypto.randomInt(0, 1e6)).padStart(6, '0'), vence: Date.now() + CODIGO_MS, fallos: 0 };
@@ -269,7 +286,7 @@ async function local(req, res, url) {
         for (const [n, sd] of Object.entries(docs.personal.valor?.gym_data || {})) {
             if (esObjeto(sd)) actual[n] = { sets: sd.sets, reps: sd.reps, weight: sd.weight, weight2: sd.weight2, fecha: sd.fecha };
         }
-        return responder(res, 200, { ...docs.rutina, actual });
+        return responder(res, 200, { ...docs.rutina, revPersonal: docs.personal.rev, actual });
     }
     if (ruta === '/local/rutina' && metodo === 'PUT') {
         return responder(res, 200, { rev: guardarConBase('rutina', await cuerpo(req), 'Compu') });
@@ -295,14 +312,20 @@ async function local(req, res, url) {
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 const RE_LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
-const ESTATICOS = { '/': ['editor.html', 'text/html; charset=utf-8'], '/pelota.png': ['../pelota.png', 'image/png'] };
+const HTML = 'text/html; charset=utf-8';
+const ESTATICOS = {
+    '/': ['editor.html', HTML], '/pelota.png': ['../pelota.png', 'image/png'],
+    '/gym/': ['../index.html', HTML], '/gym/sync.js': ['../sync.js', 'text/javascript; charset=utf-8'],
+    '/gym/pelota.png': ['../pelota.png', 'image/png'], '/gym/icon.png': ['../icon.png', 'image/png'],
+    '/gym/manifest.json': ['../manifest.json', 'application/manifest+json']
+};
 
 const servidor = http.createServer(async (req, res) => {
     try {
         const url = new URL(req.url, 'http://x');
         if (url.pathname.startsWith('/api/')) {
             // Para ver en la ventana si el celular llega (sin claves ni códigos)
-            res.on('finish', () => console.log(`${new Date().toLocaleTimeString('es-AR', { hour12: false })}  ${String(req.socket.remoteAddress).replace('::ffff:', '')}  ${req.method} ${url.pathname}  ${res.statusCode}`));
+            if (!LOOPBACK.has(req.socket.remoteAddress)) res.on('finish', () => console.log(`${new Date().toLocaleTimeString('es-AR', { hour12: false })}  ${String(req.socket.remoteAddress).replace('::ffff:', '')}  ${req.method} ${url.pathname}  ${res.statusCode}`));
             // La app Android no necesita CORS; esto es para probar en el navegador de la compu
             if (RE_LOCAL.test(req.headers.origin || '')) {
                 res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
@@ -323,8 +346,9 @@ const servidor = http.createServer(async (req, res) => {
         if (url.pathname.startsWith('/local/')) return await local(req, res, url);
         const e = ESTATICOS[url.pathname];
         if (!e || req.method !== 'GET') throw new ErrorHttp(404, 'No existe');
-        res.writeHead(200, { 'Content-Type': e[1], 'Cache-Control': 'no-cache', 'X-Frame-Options': 'DENY' });
-        res.end(fs.readFileSync(path.join(AQUI, e[0])));
+        res.writeHead(200, { 'Content-Type': e[1], 'Cache-Control': 'no-cache', 'X-Frame-Options': url.pathname === '/gym/' ? 'SAMEORIGIN' : 'DENY' });
+        const archivo = fs.readFileSync(path.join(AQUI, e[0]));
+        res.end(url.pathname === '/gym/' ? archivo.toString('utf8').replace('<head>', '<head><script>window.LHCompu = true;</script>') : archivo);
     } catch (err) {
         if (!(err instanceof ErrorHttp)) console.error(err);
         if (!res.headersSent) responder(res, err.estado || 500, { error: err.estado ? err.message : 'Error interno', ...err.extra });
@@ -337,5 +361,5 @@ servidor.on('error', e => {
     process.exit(1);
 });
 servidor.listen(PUERTO, process.env.LHGYM_HOST || '0.0.0.0', () => {
-    console.log(`LHGym andando.\n  Editor:  http://localhost:${PUERTO}\n  Datos:   ${DATOS}`);
+    console.log(`LHGym andando.\n  Abrir:   http://localhost:${PUERTO}\n  Datos:   ${DATOS}`);
 });

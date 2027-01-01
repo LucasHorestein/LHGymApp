@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LHGym – Rutinas</title>
+<title>LHGym</title>
 <link rel="icon" href="/pelota.png">
 <style>
     :root { color-scheme: dark; --fondo:#0d0a07; --sup:#1a130c; --sup2:#241a10; --borde:#3a2a1a; --texto:#f5ede4; --tenue:#a89684; --acento:#e8722a; --rojo:#e5534b; --verde:#4ec97b; }
@@ -27,7 +27,10 @@
     #estado { margin-left: auto; color: var(--tenue); }
     #estado.pendiente { color: var(--acento); }
     main { flex: 1; min-height: 0; overflow: auto; }
-    main[hidden] { display: none !important; }
+    main[hidden], header [hidden] { display: none !important; }
+    /* La app se ve con la medida de un celular */
+    #v-app { display: flex; justify-content: center; align-items: center; padding: 14px; overflow: hidden; }
+    #v-app iframe { width: 430px; max-width: 100%; height: 100%; max-height: 932px; border: 1px solid var(--borde); border-radius: 26px; background: var(--fondo); }
     #v-rutina { display: grid; grid-template-columns: 290px 1fr; overflow: hidden; }
     #dias { border-right: 1px solid var(--borde); padding: 14px; overflow: auto; }
     .dia { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--borde); border-radius: 12px; margin-bottom: 8px; background: var(--sup); cursor: pointer; }
@@ -68,7 +71,8 @@
 <header>
     <img src="/pelota.png" alt="">
     <nav>
-        <button data-v="rutina" aria-current="true">Rutina</button>
+        <button data-v="app" aria-current="true">App</button>
+        <button data-v="rutina">Editar rutina</button>
         <button data-v="celular">Celular</button>
         <button data-v="copias">Copias</button>
     </nav>
@@ -76,7 +80,8 @@
     <button id="deshacer" title="Ctrl+Z">Deshacer</button>
     <button id="guardar" class="fuerte" title="Ctrl+S">Guardar</button>
 </header>
-<main id="v-rutina"><div id="dias"></div><div id="detalle"></div></main>
+<main id="v-app"><iframe src="/gym/" title="La app" allow="autoplay; fullscreen"></iframe></main>
+<main id="v-rutina" hidden><div id="dias"></div><div id="detalle"></div></main>
 <main id="v-celular" hidden><div class="panel"></div></main>
 <main id="v-copias" hidden><div class="panel"></div></main>
 <datalist id="nombres"></datalist>
@@ -87,7 +92,7 @@
 const MAIN_DAYS = 3; // los que llevan número en la app
 const $ = s => document.querySelector(s);
 const limpio = n => String(n || '').replace(/^Día \d+ – /, '');
-let rutina = [], rev = 0, actual = {}, sel = 0, guardado = '[]', pasado = [], grupoUndo = null;
+let rutina = [], rev = 0, revPersonal = 0, actual = {}, sel = 0, guardado = '[]', pasado = [], grupoUndo = null;
 
 // Crea elementos sin innerHTML: los nombres los escribe el usuario
 function el(tag, props = {}, ...hijos) {
@@ -124,6 +129,7 @@ function pintarEstado(txt) {
     $('#estado').classList.toggle('pendiente', s);
     $('#guardar').disabled = !s;
     $('#deshacer').disabled = !pasado.length;
+    for (const id of ['#estado', '#guardar', '#deshacer']) $(id).hidden = $('#v-rutina').hidden && !s;
 }
 // Guarda el estado anterior para deshacer; escribir en un mismo campo cuenta como un solo paso
 function cambiar(f, grupo = null) {
@@ -142,7 +148,7 @@ function deshacer() {
 
 async function cargar() {
     const d = await pedir('rutina');
-    rutina = d.valor || []; rev = d.rev; actual = d.actual;
+    rutina = d.valor || []; rev = d.rev; revPersonal = d.revPersonal; actual = d.actual;
     guardado = JSON.stringify(rutina); pasado = []; grupoUndo = null;
     sel = Math.min(sel, Math.max(0, rutina.length - 1));
     pintar(); pintarEstado();
@@ -167,6 +173,7 @@ async function guardar() {
     }
     await cargar();
     aviso('✓ Guardado. El celular lo toma la próxima vez que abras la app en casa.');
+    actualizarApp();
 }
 
 // ── Arrastrar para ordenar (días y filas) ──
@@ -342,9 +349,21 @@ async function pintarCopias() {
                 }) }, 'Restaurar')))));
 }
 
+// La app de al lado: que tome ya lo que cambió en el editor
+const actualizarApp = () => $('#v-app iframe').contentWindow?.LHSync?.sincronizar().catch(() => {});
+// Si llegaron cambios y acá no hay nada sin guardar, se actualiza solo
+async function refrescar() {
+    if (sucio()) return;
+    const { docs } = await pedir('info');
+    if (docs.rutina.rev !== rev || docs.personal.rev !== revPersonal) await cargar();
+}
+
 const ver = conAviso(async v => {
     document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === v));
     document.querySelectorAll('main').forEach(m => m.hidden = m.id !== 'v-' + v);
+    pintarEstado();
+    if (v === 'app') actualizarApp();
+    if (v === 'rutina') await refrescar();
     if (v === 'celular') await pintarCelular();
     if (v === 'copias') await pintarCopias();
 });
@@ -357,9 +376,8 @@ addEventListener('keydown', e => {
     if (e.key === 'z' && !e.shiftKey) { e.preventDefault(); deshacer(); }
 });
 addEventListener('beforeunload', e => { if (sucio()) e.preventDefault(); });
-// Si el celular mandó cambios y acá no hay nada sin guardar, se actualiza solo
 addEventListener('focus', conAviso(async () => {
-    if (!sucio() && (await pedir('info')).docs.rutina.rev !== rev) await cargar();
+    await refrescar();
     if (!$('#v-celular').hidden) await pintarCelular();
 }));
 conAviso(cargar)();

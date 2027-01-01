@@ -11,7 +11,7 @@ import vm from 'node:vm';
 const raiz = path.join(import.meta.dirname, '..');
 const mod = { exports: {} };
 vm.runInThisContext(`(function(module, window){${fs.readFileSync(path.join(raiz, 'sync.js'), 'utf8')}\n})`)(mod, undefined);
-const { ponerIds, mapaDe, acomodar, decidir, hash } = mod.exports;
+const { ponerIds, mapaDe, acomodar, decidir, hash, mezclar } = mod.exports;
 const copia = v => JSON.parse(JSON.stringify(v));
 
 function ejemplo() {
@@ -113,6 +113,45 @@ test('decidir', () => {
     assert.equal(decidir(4, null, false), 'conflicto'); // celular recién vinculado: nunca pisa solo
 });
 
+// Combinar cambios de los dos lados: base = última versión en común
+const lados = () => { const { personal } = ejemplo(); return [personal, copia(personal), copia(personal)]; };
+test('mezclar: cambios en ejercicios distintos se suman', () => {
+    const [b, x, y] = lados();
+    x.gym_data.Press.weight = '30'; y.gym_data.Remo.weight = '40';
+    y.gym_logs[3] = '2026-12-05T10:00';
+    x.gym_history.push({ id: 'b', fecha: '2026-12-03T10:00', dia: 2, ejercicios: [] });
+    y.gym_history.push({ id: 'c', fecha: '2026-12-05T10:00', dia: 3, ejercicios: [] });
+    const r = mezclar(b, x, y);
+    assert.equal(r.gym_data.Press.weight, '30'); assert.equal(r.gym_data.Remo.weight, '40');
+    assert.equal(r.gym_logs[3], '2026-12-05T10:00');
+    assert.deepEqual(r.gym_history.map(s => s.id), ['a', 'b', 'c']);
+    assert.ok(!('_f' in r.gym_history[0]));
+});
+test('mezclar: mirar un día en la compu no tapa lo entrenado en el celular', () => {
+    const [b, x, y] = lados();
+    Object.assign(x.gym_data.Press, { completed: 0, fecha: '05/12/2026', combined: false, falloData: [] });
+    x.gym_data.Nuevo = { sets: '4', reps: '8', weight: '10', completed: 0, fecha: '05/12/2026' };
+    Object.assign(y.gym_data.Press, { weight: '27', completed: 4, completedAt: '2026-12-05T10:00' });
+    y.gym_data.Nuevo = { sets: '4', reps: '8', weight: '15', completed: 4, completedAt: '2026-12-05T10:10' };
+    for (const r of [mezclar(b, x, y), mezclar(b, y, x)]) {
+        assert.equal(r.gym_data.Press.weight, '27'); assert.equal(r.gym_data.Press.completed, 4);
+        assert.equal(r.gym_data.Nuevo.weight, '15');
+    }
+});
+test('mezclar: mismo peso cambiado distinto en los dos lados, se pregunta', () => {
+    const [b, x, y] = lados();
+    x.gym_data.Press.weight = '30'; y.gym_data.Press.weight = '35';
+    assert.equal(mezclar(b, x, y), null);
+});
+test('mezclar: respeta lo borrado, lo desmarcado y los ajustes apagados', () => {
+    const [b, x, y] = lados();
+    x.gym_history = []; delete x.gym_logs[1]; x.gym_config.timerSound = false; y.gym_data.Remo.weight = '40';
+    for (const r of [mezclar(b, x, y), mezclar(b, y, x)]) {
+        assert.equal(r.gym_history.length, 0); assert.equal(r.gym_logs[1], undefined);
+        assert.equal(r.gym_config.timerSound, false); assert.equal(r.gym_data.Remo.weight, '40');
+    }
+});
+
 test('servidor', async t => {
     const datos = fs.mkdtempSync(path.join(os.tmpdir(), 'lhgym-'));
     const P = 18090, base = `http://127.0.0.1:${P}`;
@@ -165,6 +204,24 @@ test('servidor', async t => {
         for (const valor of [[], null, [{ dia: 1, nombre: 'x', ejercicios: [{}] }], [{ dia: 1, nombre: 'x', ejercicios: [] }, { dia: 1, nombre: 'y', ejercicios: [] }]])
             assert.equal((await ir('/api/doc/rutina', { m: 'PUT', h: aut.h, b: { baseRev: 1, valor } })).s, 422);
         assert.equal((await ir('/api/doc/personal', { m: 'PUT', h: aut.h, b: { baseRev: 1, valor: {} } })).s, 422);
+    });
+    await t.test('da versiones anteriores para combinar', async () => {
+        const nuevo = copia({ ...personal, mapa }); nuevo.gym_data.Press.weight = '26';
+        assert.equal((await ir('/api/doc/personal', { m: 'PUT', h: aut.h, b: { baseRev: 1, valor: nuevo } })).j.rev, 2);
+        assert.equal((await ir('/api/doc/personal?rev=1', { h: aut.h })).j.valor.gym_data.Press.weight, '25');
+        assert.equal((await ir('/api/doc/personal', { h: aut.h })).j.valor.gym_data.Press.weight, '26');
+        assert.equal((await ir('/api/doc/personal?rev=99', { h: aut.h })).s, 404);
+        assert.equal((await ir('/api/doc/personal?rev=1')).s, 401);
+    });
+    await t.test('la app de la compu: se vincula sola, pero no desde otra página', async () => {
+        assert.equal((await ir('/local/app', { m: 'POST', h: { origin: 'http://malo.com' } })).s, 403);
+        const a = (await ir('/local/app', { m: 'POST', h: pc })).j;
+        assert.equal((await ir('/local/app', { m: 'POST', h: pc })).j.clave, a.clave);
+        assert.equal((await ir('/api/estado', { h: { authorization: `Bearer ${a.equipo}.${a.clave}` } })).s, 200);
+        assert.equal((await ir('/local/info')).j.equipos.length, 1); // solo el celular
+        const html = await (await fetch(base + '/gym/')).text();
+        assert.match(html, /<head><script>window\.LHCompu = true/);
+        for (const f of ['sync.js', 'pelota.png', 'icon.png', 'manifest.json']) assert.equal((await fetch(base + '/gym/' + f)).status, 200);
     });
     await t.test('ofrece el APK solo si está', async () => {
         assert.equal((await ir('/app')).s, 404);
